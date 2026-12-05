@@ -211,7 +211,7 @@ mit der Gebührenlogik verknüpft. Inhalt:
   - localStorage enthält das Theme, die Sync-Einstellungen (inklusive Schlüssel
     im Klartext) und `kegelbruder_vollnamen`.
 - Service Worker (`sw.js`):
-  - `CACHE_NAME = "kegelbrueder-v11"`
+  - `CACHE_NAME = "kegelbrueder-v12"`
   - Cache-first mit Aktualisierung im Hintergrund
   - Ein Update wird erst über das Banner „Jetzt aktualisieren“ aktiv
     (`SKIP_WAITING`), damit ein laufendes Spiel nicht unterbrochen wird.
@@ -311,11 +311,11 @@ Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡
   erfolgreichem Import (`SyncClient.markDownloaded`). „Alle Daten löschen“
   vergisst die Revision (`SyncClient.forgetRevision`), ein anschließender
   Upload bekommt deshalb 409 statt den Remote-Stand zu überschreiben.
-- 🟠 Offen: Nach einem **Datei-Import** bleibt die alte Revision stehen; ein
-  Upload überschreibt dann den Remote-Stand ohne 409. Wurde bewusst nicht
-  geändert, weil Import + Upload auch ein gewollter Weg sein kann, einen
-  Stand zu verteilen (es gibt keinen „trotzdem hochladen“-Button). Sync und
-  Import sind außerdem auch während eines laufenden Spiels möglich.
+- ✅ Behoben 05.12.2026: Auch ein **Datei-Import** vergisst die Revision.
+  Ein Upload danach bekommt 409, statt den Remote-Stand zu überschreiben.
+  Folge: Ein importierter Stand lässt sich derzeit nicht hochladen, solange
+  auf dem Server bereits ein Snapshot liegt (kein „trotzdem hochladen“).
+- 🟠 Offen: Sync und Import sind auch während eines laufenden Spiels möglich.
 - 🟠 Der Service Worker cacht jeden GET-Request, auch fremde Origins
   (`sw.js:63-79`). Damit landen auch Sync-Antworten samt DB im Cache, und
   „Status prüfen“ kann eine veraltete Revision anzeigen.

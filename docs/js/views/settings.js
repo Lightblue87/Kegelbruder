@@ -339,6 +339,10 @@ export function mountSettings(el, vm, ctx) {
       reader.onload = async () => {
         try {
           await DB.importDb(new Uint8Array(reader.result));
+          // The imported file does not descend from the remote revision this
+          // device last synced, so a later upload must get a 409 instead of
+          // silently replacing the remote snapshot.
+          SyncClient.forgetRevision();
           vm.laden();
           ladenLocal();
           importMsg = { ok: true, text: "Import erfolgreich. Daten wurden übernommen." };
