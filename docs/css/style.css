@@ -4,6 +4,10 @@
    =========================================================== */
 
 :root {
+  /* Motion: eine gemeinsame Bewegungssprache für die ganze App */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* Brand blue */
   --kb-primary: #4285f4;
   --kb-primary-strong: #3367d6;
@@ -191,14 +195,14 @@ html[data-theme="dark"] #app-bg::after { opacity: 0.16; }
   margin: 14px;
   border-radius: 20px;
   background: var(--kb-glass-bg);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
   border: 1px solid var(--kb-glass-border);
   box-shadow: 0 20px 40px var(--kb-shadow);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  transition: transform 0.25s ease;
+  transition: transform 240ms var(--ease-drawer);
 }
 
 #detail {
@@ -246,7 +250,10 @@ html[data-theme="dark"] #app-bg::after { opacity: 0.16; }
   font-size: 15px;
   color: var(--kb-text);
 }
-.sidebar-item:hover { background: rgba(127,127,127,0.10); }
+.sidebar-item:active { background: rgba(127,127,127,0.16); }
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-item:hover { background: rgba(127,127,127,0.10); }
+}
 .sidebar-item.selected { background: var(--kb-primary); color: #fff; }
 .sidebar-item.selected .sidebar-icon { box-shadow: 0 0 0 2px rgba(255,255,255,0.5) inset; }
 .sidebar-item.danger { color: var(--kb-danger); }
@@ -291,10 +298,10 @@ html[data-theme="dark"] #app-bg::after { opacity: 0.16; }
   backdrop-filter: blur(18px);
   color: var(--kb-primary);
   box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-  transition: transform 0.12s ease;
+  transition: transform 140ms var(--ease-out);
 }
 html[data-theme="dark"] .kb-btn { border-color: rgba(255,255,255,0.12); }
-.kb-btn:active { transform: scale(0.96); }
+.kb-btn:active { transform: scale(0.96); transition-duration: 0ms; }
 .kb-btn.prominent {
   padding: 10px 18px;
   color: #fff;
@@ -420,7 +427,10 @@ html[data-theme="dark"] .kb-btn { border-color: rgba(255,255,255,0.12); }
   cursor: pointer;
 }
 .mention-item.active,
-.mention-item:hover { background: var(--kb-primary-tint); color: var(--kb-primary-strong); }
+.mention-item:active { background: var(--kb-primary-tint); color: var(--kb-primary-strong); }
+@media (hover: hover) and (pointer: fine) {
+  .mention-item:hover { background: var(--kb-primary-tint); color: var(--kb-primary-strong); }
+}
 .mention-match { font-weight: 700; }
 
 /* ---- Regelbuch ---- */
@@ -455,7 +465,9 @@ html[data-theme="dark"] .kb-btn { border-color: rgba(255,255,255,0.12); }
   font-size: 14px;
   font-weight: 500;
   color: var(--kb-text);
+  transition: transform 140ms var(--ease-out);
 }
+.kb-segmented button:active { transform: scale(0.96); transition-duration: 0ms; }
 .kb-segmented button.active {
   background: var(--kb-card-bg-solid);
   box-shadow: 0 1px 3px rgba(0,0,0,0.15);
@@ -468,7 +480,7 @@ html[data-theme="dark"] .kb-btn { border-color: rgba(255,255,255,0.12); }
   background: var(--kb-fill-tertiary);
   position: relative;
   flex-shrink: 0;
-  transition: background 0.15s;
+  transition: background-color 180ms ease;
 }
 .kb-toggle.on { background: var(--kb-success); }
 .kb-toggle .knob {
@@ -478,7 +490,7 @@ html[data-theme="dark"] .kb-btn { border-color: rgba(255,255,255,0.12); }
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0,0,0,0.3);
-  transition: transform 0.15s;
+  transition: transform 180ms var(--ease-out);
 }
 .kb-toggle.on .knob { transform: translateX(20px); }
 
@@ -556,8 +568,8 @@ select.kb-select {
   font-weight: 700;
   color: var(--kb-text-secondary);
   padding: 8px 0;
-  background: var(--kb-card-bg);
-  backdrop-filter: blur(10px);
+  /* Deckend statt backdrop-filter: mitlaufende Unschärfe ruckelt in Safari beim Scrollen */
+  background: var(--kb-card-bg-solid);
   position: sticky;
   top: 0;
   z-index: 2;
@@ -570,7 +582,11 @@ select.kb-select {
 .col-sum { width: 72px; text-align: center; flex-shrink: 0; font-size: 17px; font-weight: 700; }
 
 .counter-cell { display: flex; align-items: center; justify-content: center; gap: 4px; }
-.counter-cell button { background: none; border: none; font-size: 20px; line-height: 1; padding: 2px; }
+.counter-cell button {
+  background: none; border: none; font-size: 20px; line-height: 1; padding: 2px;
+  transition: transform 120ms var(--ease-out);
+}
+.counter-cell button:active { transform: scale(0.85); transition-duration: 0ms; }
 .counter-cell .val { min-width: 22px; text-align: center; font-size: 16px; font-weight: 600; }
 
 .score-cell {
@@ -581,6 +597,12 @@ select.kb-select {
   display: flex; align-items: center; justify-content: center;
   font-size: 16px;
   border: none;
+  transition: transform 120ms var(--ease-out), background-color 120ms ease;
+}
+.score-cell:active {
+  transform: scale(0.94);
+  background: color-mix(in srgb, var(--kb-fill-tertiary) 60%, var(--kb-text-tertiary));
+  transition-duration: 0ms;
 }
 
 /* ---------- Sheets / Modals ---------- */
@@ -595,7 +617,9 @@ select.kb-select {
   position: absolute; inset: 0;
   background: rgba(10,12,20,0.35);
   backdrop-filter: blur(2px);
+  transition: opacity 150ms ease;
 }
+@starting-style { .sheet-backdrop { opacity: 0; } }
 .sheet-card {
   position: absolute;
   inset: 0;
@@ -607,7 +631,9 @@ select.kb-select {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
 }
+@starting-style { .sheet-card { opacity: 0; transform: translateY(12px) scale(0.98); } }
 @media (max-width: 760px) {
   .sheet-card { margin: 0; border-radius: 0; }
 }
@@ -622,7 +648,11 @@ select.kb-select {
 }
 .sheet-toolbar h2 { font-size: 17px; font-weight: 600; margin: 0; }
 .sheet-toolbar .side { display: flex; gap: 10px; align-items: center; }
-.sheet-link { border: none; background: none; font-size: 16px; color: var(--kb-primary); padding: 4px 6px; }
+.sheet-link {
+  border: none; background: none; font-size: 16px; color: var(--kb-primary); padding: 4px 6px;
+  transition: opacity 120ms ease;
+}
+.sheet-link:active:not(:disabled) { opacity: 0.5; transition-duration: 0ms; }
 .sheet-link.cancel { color: var(--kb-text-secondary); }
 .sheet-link.destructive { color: var(--kb-danger); }
 .sheet-link:disabled { opacity: 0.4; }
@@ -661,8 +691,14 @@ select.kb-select {
   background: var(--kb-fill-tertiary);
   font-size: 22px;
   color: var(--kb-text);
+  transition: transform 120ms var(--ease-out), background-color 120ms ease;
 }
-.numpad-key:active { background: color-mix(in srgb, var(--kb-fill-tertiary) 60%, var(--kb-text-tertiary)); }
+/* Kein Öffnen-Animation am Numpad: er erscheint bei jeder Punkteingabe */
+.numpad-key:active {
+  background: color-mix(in srgb, var(--kb-fill-tertiary) 60%, var(--kb-text-tertiary));
+  transform: scale(0.96);
+  transition-duration: 0ms;
+}
 .numpad-done {
   width: 100%;
   height: 44px;
@@ -672,7 +708,9 @@ select.kb-select {
   color: var(--kb-primary);
   font-size: 16px;
   font-weight: 700;
+  transition: transform 120ms var(--ease-out);
 }
+.numpad-done:active { transform: scale(0.97); transition-duration: 0ms; }
 
 /* ---------- Alerts ---------- */
 
@@ -685,7 +723,11 @@ select.kb-select {
   background: rgba(10,12,20,0.35);
   padding: 20px;
 }
-#alert-host.open { display: flex; }
+#alert-host.open {
+  display: flex;
+  transition: background-color 150ms ease;
+}
+@starting-style { #alert-host.open { background-color: transparent; } }
 .alert-card {
   background: var(--kb-card-bg-solid);
   border-radius: 16px;
@@ -694,14 +736,18 @@ select.kb-select {
   padding: 20px;
   text-align: center;
   box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
+@starting-style { .alert-card { opacity: 0; transform: scale(0.96); } }
 .alert-card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
 .alert-card p { margin: 0 0 16px; font-size: 14px; color: var(--kb-text-secondary); }
 .alert-actions { display: flex; flex-direction: column; gap: 8px; }
 .alert-actions button {
   border: none; border-radius: 10px; padding: 10px; font-size: 16px; font-weight: 600;
   background: var(--kb-fill-tertiary); color: var(--kb-primary);
+  transition: transform 120ms var(--ease-out);
 }
+.alert-actions button:active:not(:disabled) { transform: scale(0.97); transition-duration: 0ms; }
 .alert-actions button.destructive { color: var(--kb-danger); }
 .alert-actions button.cancel { color: var(--kb-text-secondary); }
 .alert-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -732,6 +778,8 @@ select.kb-select {
 }
 .u-empty .ico { font-size: 44px; }
 
+#sidebar-backdrop { display: none; }
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 860px) {
@@ -745,6 +793,16 @@ select.kb-select {
     z-index: 40;
   }
   #sidebar.open { transform: translateX(0); }
+  #sidebar-backdrop {
+    display: block;
+    position: fixed; inset: 0;
+    z-index: 39;
+    background: rgba(10,12,20,0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 240ms var(--ease-drawer);
+  }
+  #sidebar-backdrop.open { opacity: 1; pointer-events: auto; }
   #sidebar-toggle { display: flex; }
   #detail { padding-top: 58px; width: 100%; }
   .game-table { max-width: 100%; }
@@ -764,11 +822,30 @@ select.kb-select {
   padding: 10px 14px;
   border-radius: 14px;
   background: var(--kb-glass-bg);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
   border: 1px solid var(--kb-glass-border);
   box-shadow: 0 12px 30px var(--kb-shadow);
   font-size: 14px;
   font-weight: 600;
   max-width: 90vw;
+  transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out);
+}
+@starting-style {
+  #update-banner { opacity: 0; transform: translate(-50%, calc(100% + 24px)); }
+}
+
+
+/* Reduzierte Bewegung: Positions-/Skalierungsbewegungen aus, Überblendungen bleiben */
+@media (prefers-reduced-motion: reduce) {
+  #sidebar { transition: none; }
+  .sheet-card, .alert-card { transition: opacity 150ms ease; }
+  @starting-style {
+    .sheet-card, .alert-card { transform: none; }
+    #update-banner { transform: translateX(-50%); }
+  }
+  #update-banner { transition: opacity 200ms ease; }
+  .kb-btn:active, .kb-segmented button:active, .counter-cell button:active, .score-cell:active,
+  .numpad-key:active, .numpad-done:active, .alert-actions button:active { transform: none; }
+  .kb-toggle .knob { transition: none; }
 }

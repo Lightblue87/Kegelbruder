@@ -357,89 +357,6 @@ Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡
   - Pumpen, Neuner und Kranz aus dem Pumpen-Stechen werden verworfen.
   - Die Archiv-Rangliste ignoriert das Stechen.
 
-### Sync-Worker (`sync-worker/worker.js`)
-
-- Cloudflare Worker mit KV-Binding `KBG_SYNC` und Secret `SYNC_SECRET`.
-  Deploy per `wrangler deploy` (siehe `sync-worker/README.md` und
-  `wrangler.toml.example`).
-- Endpunkte:
-  - `GET /sync/:clubId` liefert Metadaten (Revision, Gerät, Zeitpunkt).
-  - `GET /sync/:clubId?includeDb=1` liefert zusätzlich `dbBase64`.
-  - `PUT /sync/:clubId` mit `{baseRevision, deviceId, deviceName, dbBase64}`.
-- Auth: gemeinsamer Bearer-Token. CORS `*`.
-- Konflikt: `baseRevision` ≠ Remote-Revision → **409**. Die PWA bietet dann
-  zwei Wege an, einen Merge gibt es nicht:
-  - „Jetzt laden“: den Serverstand übernehmen.
-  - „Server überschreiben…“: Ein Warndialog nennt Gerät und Zeitpunkt des
-    Serverstands. Der Button bleibt gesperrt, bis exakt `ÜBERSCHREIBEN`
-    eingetippt ist (generisch über `confirmText` in `alertHostRender`,
-    `components.js`). Danach lädt `SyncClient.forceUpload` mit der Revision aus
-    der 409-Antwort als `baseRevision` hoch. Hat inzwischen jemand anderes
-    hochgeladen, kommt erneut 409, statt einen ungesehenen Stand zu
-    überschreiben. Der Worker musste dafür nicht geändert werden.
-- PWA-Einstellungen: Endpunkt, Club-ID (Standard `kegelbrueder`), Schlüssel,
-  Gerätename. Der Sync wird nur manuell ausgelöst.
-- Ob und unter welcher URL der Worker produktiv läuft, geht aus dem Repository
-  nicht hervor.
-
----
-
-## 7. Kosten / Betrieb
-
-Alles läuft kostenlos: GitHub Pages, Cloudflare Workers und KV im Free Tier,
-keine kostenpflichtigen APIs. Das soll so bleiben.
-
----
-
-## 8. Bekannte Bugs und Risiken (Analyse 05.12.2026)
-
-Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡 Kosmetik/Altlast
-
-### PWA
-
-- 🟠 Kassenbuch als Freitext: Rücknahmen suchen Buchungen über den Text,
-  Auswertungen müssen den Text parsen.
-- 🟠 Beim Umbenennen eines Spielers werden laufendes Spiel und Historie nicht
-  angepasst.
-- 🟠 `Math.max(0, …)` bei Salden (`state.js:207`, `805`, `823`) verwirft
-  Differenzen stillschweigend, negative Kassenstände sind unmöglich.
-
-- ✅ Behoben 05.12.2026: Session-Zustand nur im Arbeitsspeicher
-  (Doppelbelastung bei Spielausfall nach Reload, „Runde 0“), siehe §4.6.
-- ✅ Behoben 05.12.2026: `sync.download()` speichert die Revision erst nach
-  erfolgreichem Import (`SyncClient.markDownloaded`). „Alle Daten löschen“
-  vergisst die Revision (`SyncClient.forgetRevision`), ein anschließender
-  Upload bekommt deshalb 409 statt den Remote-Stand zu überschreiben.
-- ✅ Behoben 05.12.2026: Auch ein **Datei-Import** vergisst die Revision.
-  Ein Upload danach bekommt 409, statt den Remote-Stand zu überschreiben.
-  Bewusst überschreiben geht nach einem 409 über „Server überschreiben…“
-  (siehe §6).
-- 🟠 Offen: Sync und Import sind auch während eines laufenden Spiels möglich.
-- 🟠 Der Service Worker cacht jeden GET-Request, auch fremde Origins
-  (`sw.js:63-79`). Damit landen auch Sync-Antworten samt DB im Cache, und
-  „Status prüfen“ kann eine veraltete Revision anzeigen.
-- 🟠 Stechen:
-  - `getTiedPlayers` behandelt nur die erste Gleichstandsgruppe (`state.js:722`).
-  - Ein Sieg „über die wenigsten Pumpen“ wird in `resolveRanking`
-    ignoriert (`state.js:355`).
-  - Pumpen, Neuner und Kranz aus dem Pumpen-Stechen werden verworfen.
-  - Die Archiv-Rangliste ignoriert das Stechen.
-- 🟠 Die angezeigte Spende (`gezahlt − zuZahlen`, `billing.js:64`) weicht von
-  der Buchung ab, weil zuerst Altschulden getilgt werden (`state.js:404`).
-- 🟠 Vollnamen aus localStorage haben Vorrang vor der DB (`db.js:397`). Nach
-  einem Sync-Download überschreiben sie dadurch synchronisierte Werte.
-- 🟠 Die @Erwähnung im Archiv lässt sich nicht per Enter/Tab auswählen
-  (`archive.js:305` vs. `345`), und `\w` erkennt keine Umlaute.
-- 🟠 `resetAll` führt `applyMigrations` nicht aus (`db.js:649`), die Regeln
-  fehlen dann bis zum Neustart.
-- 🟠 Ist der IndexedDB-Blob defekt, scheitert der Start ohne
-  Wiederherstellungsweg (`main.js:371`).
-- 🟠 Neue Gäste bleiben auch nach „Zurück“ angelegt.
-- 🟡 Die Theme-Auswahl aktualisiert sich nicht (`settings.js:31`).
-- 🟡 `vm.billingRows`, `billingGezahlt` und `archivFehler` sind tot.
-- 🟡 `mascot-mono.svg` und `wordmark.svg` fehlen in der Precache-Liste.
-- 🟡 Der Kommentar in `settings.js:2-4` erwähnt noch einen JSON-Export.
-
 ### Sync-Worker
 
 - 🟠 `PUT` liest und schreibt nicht atomar, und KV ist nur eventuell
@@ -511,6 +428,20 @@ Speicher gibt es `env.newContext()` und `env.openIn(context, init, selector)`.
 8. Entwicklung auf `claude/…`-Branches, Merge per PR.
 9. Diese Datei bei neuen dauerhaften Erkenntnissen oder erledigten Bugs
    aktualisieren (§8 abhaken bzw. entfernen).
+10. **Bewegung und Tipp-Rückmeldung** (`style.css`, Design-Feinschliff 05.12.2026):
+    - Jedes tippbare Element braucht ein eigenes `:active` (Verkleinern auf
+      0.94–0.97 bzw. Abdunkeln, Textlinks `opacity`), denn die graue
+      Tipp-Markierung des Browsers ist abgeschaltet. Drücken ohne Verzögerung
+      (`transition-duration: 0ms` in `:active`), Loslassen ca. 120–140 ms.
+    - Kurven nur über `--ease-out` und `--ease-drawer` aus `:root`, keine
+      `ease-in`, keine `transition: all`, nur `transform`/`opacity`/Farben animieren.
+    - Was im Spiel bei jedem Wurf erscheint (Numpad), öffnet ohne Animation.
+      Dialoge, Sheets und Update-Hinweis blenden per `@starting-style` ein;
+      Schließen bleibt sofort, weil danach oft direkt der nächste Dialog kommt.
+    - Hover nur in `@media (hover: hover) and (pointer: fine)`.
+    - `prefers-reduced-motion`: Bewegungen aus, Überblendungen bleiben.
+    - Keine mitlaufende Unschärfe (`backdrop-filter`) in Scroll-Bereichen,
+      sonst Unschärfe höchstens 20px.
 
 ## 10. Offene Grundsatzfragen
 
