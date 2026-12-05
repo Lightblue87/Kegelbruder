@@ -14,6 +14,7 @@ import { mountTiebreak } from "./views/tiebreak.js";
 import { mountPumpenTiebreak } from "./views/pumpenTiebreak.js";
 import { alertHostRender } from "./components.js";
 import { escapeHtml } from "./format.js";
+import { SyncClient } from "./sync.js";
 
 const sidebarEl = document.getElementById("sidebar");
 const detailEl = document.getElementById("detail");
@@ -283,6 +284,9 @@ function renderStartFehler(e) {
           role: "destructive",
           onClick: async () => {
             await DB.verwerfeLokaleDaten();
+            // Die leere DB stammt von keiner Server-Revision ab: der nächste Upload
+            // muss mit 409 enden, statt den Server-Stand still zu ersetzen.
+            SyncClient.forgetRevision();
             location.reload();
           },
         },

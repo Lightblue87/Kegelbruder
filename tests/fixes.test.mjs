@@ -113,6 +113,10 @@ test("Beschädigte Datenbank: Startbildschirm bietet Sichern und Verwerfen", asy
   const context = await env.newContext();
   let { page } = await env.openIn(context);
   await warteAufSpeichern(page);
+  // Gerät war schon synchronisiert: Revision muss beim Verwerfen vergessen werden
+  await page.evaluate(() =>
+    localStorage.setItem("kegelbruder_pwa_sync_settings", JSON.stringify({ lastRevision: "rev-1" }))
+  );
   // Gespeicherten Blob durch Müll ersetzen
   await page.evaluate(
     () =>
@@ -137,6 +141,8 @@ test("Beschädigte Datenbank: Startbildschirm bietet Sichern und Verwerfen", asy
   await page.fill(".alert-confirm-input", "LÖSCHEN");
   await Promise.all([page.waitForEvent("load"), confirm.click()]);
   await page.waitForSelector("[data-route='settings']", { timeout: 15000 });
+  const sync = await page.evaluate(() => JSON.parse(localStorage.getItem("kegelbruder_pwa_sync_settings") || "{}"));
+  assert.equal(sync.lastRevision, null);
   await context.close();
 });
 
