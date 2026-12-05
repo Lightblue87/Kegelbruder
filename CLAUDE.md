@@ -27,14 +27,19 @@ Eine Verwaltungs-App für einen privaten Kegelclub („Kegel Brüder“):
 
 | Client | Ort | Technik | Status |
 |---|---|---|---|
-| **PWA** | `docs/` | Vanilla JS (ES-Module), sql.js (SQLite/WASM), Service Worker | **aktiv gepflegt**, funktional am weitesten |
-| Desktop | `main.py`, `app.py`, `gui/` … | Python ≥ 3.10, Tkinter/ttk, sqlite3 | älter, seit der PWA kaum weiterentwickelt |
-| iOS | `ios/KegelBrueder/` | SwiftUI, SQLite3 (C-API), iOS 17 | nur Quelldateien, kein Xcode-Projekt im Repo |
+| **PWA** | `docs/` | Vanilla JS (ES-Module), sql.js (SQLite/WASM), Service Worker | **einzige genutzte und weiterentwickelte App** |
+| Desktop | `main.py`, `app.py`, `gui/` … | Python ≥ 3.10, Tkinter/ttk, sqlite3 | **eingefroren** – wird nicht genutzt und nicht weiterentwickelt |
+| iOS | `ios/KegelBrueder/` | SwiftUI, SQLite3 (C-API), iOS 17 | **eingefroren** – wird nicht genutzt und nicht weiterentwickelt |
 | Sync-Backend | `sync-worker/` | Cloudflare Worker + KV | nur von der PWA genutzt |
 
-Alle drei Clients lesen/schreiben dieselbe Datei **`kegelbruder.db`** mit
-demselben Schema (§3). Sie sind aber **nicht** über einen gemeinsamen Sync
-verbunden (§6).
+**Verbindliche Entscheidung des Projektinhabers (05.12.2026):** Genutzt wird
+ausschließlich die PWA. Desktop- und iOS-App werden aktuell weder genutzt noch
+weiterentwickelt. Sie bleiben vorerst als Referenz im Repository, erhalten aber
+keine Fehlerbehebungen, keine Feature-Parität und keine Anpassungen an
+Schemaänderungen. Neue Arbeit betrifft nur `docs/` und `sync-worker/`.
+
+Historisch lesen/schreiben alle drei Clients dieselbe Datei **`kegelbruder.db`**
+mit demselben Schema (§3); einen gemeinsamen Sync gab es nie (§6).
 
 Altlasten im Root: `Kegeln_1.1.2.pyw` und `Kegeln_1.1.2_FIXED.pyw` sind die
 ursprüngliche monolithische Tkinter-App auf JSON-Dateibasis. Sie werden von
@@ -178,6 +183,8 @@ mit der Gebührenlogik verknüpft. Inhalt:
 
 ## 5. Die Clients im Detail
 
+§5.2 und §5.3 beschreiben die eingefrorenen Clients nur noch zur Einordnung.
+
 ### 5.1 PWA (`docs/`)
 
 - Kein Build-Schritt. HTML wird als String gerendert und per `innerHTML` eingesetzt.
@@ -204,7 +211,7 @@ mit der Gebührenlogik verknüpft. Inhalt:
   - `settings` (Gebühren, Theme, Import/Export der `.db`, Zurücksetzen, Sync)
 - Manifest: `standalone`, Theme `#4285f4`, Sprache Deutsch.
 
-### 5.2 Desktop (Python)
+### 5.2 Desktop (Python) — eingefroren
 
 - Start: `python main.py`, nur Standardbibliothek.
 - Datenordner aus `app_settings.json`, gedacht für einen OneDrive-Ordner.
@@ -217,7 +224,7 @@ mit der Gebührenlogik verknüpft. Inhalt:
   - Import/Export
 - App-Lock: ein Datensatz in `app_lock`, verfällt täglich um 01:00.
 
-### 5.3 iOS (`ios/`)
+### 5.3 iOS (`ios/`) — eingefroren
 
 - Kein `.xcodeproj` im Repo. Das Projekt wird laut `ios/SETUP.md` manuell in
   Xcode angelegt (Bundle-ID `de.kegelbrueder.app`, iOS 17).
@@ -239,16 +246,12 @@ mit der Gebührenlogik verknüpft. Inhalt:
 
 ## 6. Synchronisierung
 
-Es gibt **keinen** gemeinsamen Sync aller Clients:
+Relevant ist nur der Sync der PWA: ein manueller Snapshot-Sync zwischen
+mehreren PWA-Geräten über den Cloudflare Worker. Zusätzlich gibt es den
+manuellen Export/Import der `.db`-Datei in den Einstellungen.
 
-| Client | „Sync“ |
-|---|---|
-| PWA | manueller Snapshot-Sync über den Cloudflare Worker |
-| Desktop | DB-Datei liegt in einem OneDrive-Ordner |
-| iOS | DB-Datei liegt in einem iCloud-Drive-Ordner, Neuöffnen beim Vordergrund |
-
-Ein Austausch zwischen den Clients ist nur manuell über den Export/Import der
-`.db`-Datei in der PWA möglich.
+Die eingefrorenen Clients hatten keinen echten Sync: Die Desktop-App erwartete
+die DB in einem OneDrive-Ordner, die iOS-App in einem iCloud-Drive-Ordner.
 
 ### Sync-Worker (`sync-worker/worker.js`)
 
@@ -280,20 +283,14 @@ keine kostenpflichtigen APIs. Das soll so bleiben.
 
 Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡 Kosmetik/Altlast
 
-### Clientübergreifend
+### PWA
 
-- 🔴 **SQLite-Datei in OneDrive/iCloud im WAL-Modus** (Desktop, iOS): Die
-  Dateien `-wal` und `-shm` werden getrennt synchronisiert. Es drohen
-  Konflikte oder eine beschädigte Datenbank. Der `app_lock` in einer
-  synchronisierten Datei schützt nicht zuverlässig.
 - 🟠 Kassenbuch als Freitext: Rücknahmen suchen Buchungen über den Text,
   Auswertungen müssen den Text parsen.
 - 🟠 Beim Umbenennen eines Spielers werden laufendes Spiel und Historie nicht
-  angepasst (alle Clients).
-- 🟠 `Math.max(0, …)` bzw. `max(0, …)` bei Salden verwirft Differenzen
-  stillschweigend, negative Kassenstände sind unmöglich (PWA, iOS).
-
-### PWA
+  angepasst.
+- 🟠 `Math.max(0, …)` bei Salden (`state.js:207`, `805`, `823`) verwirft
+  Differenzen stillschweigend, negative Kassenstände sind unmöglich.
 
 - 🔴 Der Session-Zustand (`sessionTx`, `preSessionSchulden`, `tiebreakExtras`,
   `pumpRank`) liegt nur im Arbeitsspeicher (`state.js:86-87`). Nach einem
@@ -341,60 +338,33 @@ Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡
   konstanter Zeit (`worker.js:43`), es gibt kein Größenlimit (KV maximal
   25 MiB) und kein Rate-Limit.
 
-### Desktop (Python)
+### Desktop und iOS (eingefroren, nicht mehr bearbeiten)
 
-- 🔴 `lade_kasse` lädt nur die letzten 200 Transaktionen (`cashbox.py:46`),
-  `speichere_kasse` löscht danach alle und schreibt nur diese zurück
-  (`cashbox.py:67`). **Ältere Kassenbuch-Einträge gehen dauerhaft verloren**,
-  auch die von anderen Clients.
-- 🔴 Wahrscheinliche Doppelabrechnung nach Neustart: Das abgerechnete Spiel
-  bleibt im Snapshot (`app.py:303`, `game_session.py:294`), und `abgerechnet`
-  wird nie auf `True` gesetzt.
-- 🔴 Wird das Reihenfolge-Fenster per X geschlossen, sind Startgeld und
-  Strafen schon gebucht, ein neuer Start belastet erneut
-  (`attendance.py:198-224`).
-- 🟠 Rollback nach Neustart wirkungslos (Session-Zustand im RAM).
-- 🟠 Schließen und Neuöffnen der Abrechnung addiert die Stechen-Extras doppelt
-  (`billing.py:55`). Ein geschlossener Stechen-Dialog führt in eine
-  Endlosschleife (`billing.py:361-387`).
-- 🟠 Das Archiv zeigt die Spielreihenfolge als „Platz“ (`billing.py:249-253`).
-  Bei zwei Spielen am selben Tag erscheint immer das erste (`archive.py:77`).
-- 🟠 Reicht der Kassenstand nicht, schlägt die Bahngebühr ohne Hinweis fehl
-  (`cashbox.py:121`).
-- 🟠 Umbenennen auf einen vorhandenen Namen überschreibt den anderen Spieler
-  (`player_management.py:144`).
-- 🟠 Gast-Schulden sind in der Kasse unsichtbar, und das Bearbeiten eines
-  Gasts setzt seinen Betrag auf 0.
-- 🟠 Nach einem Ordnerwechsel bleibt das alte `Kasse`-Objekt im Speicher und
-  überschreibt beim nächsten Speichern die neue DB.
-- 🟡 Doppelte Kostenberechnung (`billing.py:113-143` und `160-180`), tote
-  Funktionen und Überbleibsel aus der JSON-Zeit in `config.py`.
+Nur relevant, falls einer dieser Clients jemals wieder benutzt werden soll:
 
-### iOS
-
-- 🔴 Derselbe 200-Transaktionen-Datenverlust wie in der Desktop-App
-  (`SQLiteStore.swift:161`, `:178-181`).
-- 🟠 Die Historie wird absteigend geladen (`SQLiteStore.swift:263`), daher:
-  - `letzterSpieltag` liefert das **älteste** Spiel (`AppViewModel.swift:802`).
-  - Das Archiv zeigt das älteste Spiel oben.
-- 🟠 Die Sperre wird im Hintergrund gelöscht und beim Zurückkehren nicht neu
-  gesetzt (`KegelBruederApp.swift:52-58`).
-- 🟠 Bei der Anwesenheit wird kein Überschuss als Spende abgetrennt.
-  Abbrechen bucht immer gegen den Kassenstand, auch bei Kartenzahlung
-  (`AppViewModel.swift:151-179`, `493-498`).
-- 🟡 `runde` wird nie hochgezählt.
-- 🟡 Der Gewinner wird auch bei 0 Punkten hervorgehoben.
-- 🟡 Speicherfehler verschwinden stumm in `try?` und `print()`.
+- 🔴 Beide laden nur die letzten 200 Kassenbuch-Einträge und schreiben beim
+  Speichern nur diese zurück (`cashbox.py:46/67`,
+  `SQLiteStore.swift:161/178-181`). **Wer eine aktuelle PWA-Datenbank mit
+  einer dieser Apps öffnet und speichert, verliert ältere Kassenbuch-Einträge.**
+  Deshalb die `.db` aus der PWA nicht in Desktop/iOS öffnen.
+- 🔴 Desktop: wahrscheinliche Doppelabrechnung nach Neustart, doppelte
+  Startgeld-Belastung beim Schließen des Reihenfolge-Fensters.
+- 🟠 Beide kennen `vollname`, `notiz`, `regeln`, Kontostand/Kartenzahlung und
+  Spielausfall nicht; iOS-`SETUP.md` ist veraltet, kein Xcode-Projekt im Repo.
+- Die vollständige Fehlerliste beider Clients aus der Analyse vom 05.12.2026
+  steht in der Git-Historie dieser Datei (erste Fassung).
 
 ---
 
 ## 9. Arbeitsregeln für die Weiterentwicklung
 
-1. **Die PWA ist der Referenz-Client.** Neue Fachlogik zuerst dort umsetzen
-   (`docs/js/state.js`, `docs/js/db.js`).
-2. **Schemaänderungen nur additiv**, weil Desktop und iOS dieselbe Datei lesen:
-   - neue Spalten mit Default, keine Umbenennungen
-   - in der PWA als idempotente Migration in `applyMigrations`
+1. **Nur die PWA wird weiterentwickelt** (`docs/`, plus `sync-worker/`).
+   Desktop (`*.py`, `gui/`, `*.pyw`) und iOS (`ios/`) nicht anfassen, auch
+   nicht „zur Parität“ nachziehen.
+2. **Schemaänderungen** als idempotente Migration in `applyMigrations`
+   (`db.js`). Bevorzugt additiv (neue Spalten mit Default), damit bestehende
+   Datenbanken, Exporte und Sync-Snapshots weiter importierbar bleiben.
+   Rücksicht auf Desktop/iOS ist nicht mehr nötig.
 3. Historische Daten (`historie*`, `transaktionen`) nie unbeabsichtigt
    überschreiben oder kürzen. Insbesondere kein „DELETE ALL + INSERT“ auf
    einer gekürzten Liste.
@@ -410,9 +380,9 @@ Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡
 
 ## 10. Offene Grundsatzfragen
 
-- Sollen Desktop und iOS weiter gepflegt oder zugunsten der PWA eingefroren
-  werden? Beide fallen funktional deutlich zurück und haben Bugs mit
-  Datenverlust.
+- Sollen Desktop- und iOS-Code (inkl. `*.pyw`-Altlasten) irgendwann ganz aus
+  dem Repository entfernt werden (bleiben in der Git-Historie erhalten)?
+  Bis zu einer Entscheidung bleiben sie unverändert liegen.
 - Sollen §2-Regeln (passive Anwesenheit, <50-%-Aufschlag) automatisch
   berechnet werden?
 - Soll das Kassenbuch strukturiert werden (Betrag/Konto/Typ als eigene
