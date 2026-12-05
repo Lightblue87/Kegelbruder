@@ -2,6 +2,12 @@
 import { escapeHtml } from "../format.js";
 import { emptyState } from "../components.js";
 import { bindNumField } from "../numpad.js";
+import { DB } from "../db.js";
+
+/** Hinweise (Abstand, Gleichstände, Pumpen) ein/aus – gerätebezogen, Standard: an. */
+export function hinweiseAn() {
+  return DB.getSettings().spielHinweise !== false;
+}
 
 export function renderReadyScreen() {
   return `
@@ -45,6 +51,7 @@ export function spielstandHinweise(players) {
   for (const p of players) {
     const s = summen.get(p.name);
     const h = { fuehrt: false, abstand: "", gleichstand: false, pumpen: "" };
+    // pumpen: "meiste" (allein die meisten) | "gleich" (mehrere mit den meisten) | ""
     if (spitze > 0) {
       if (s === spitze && alleinVorn) {
         h.fuehrt = true;
@@ -55,7 +62,7 @@ export function spielstandHinweise(players) {
       h.gleichstand = s > 0 && anzahlMitSumme(s) > 1;
     }
     if (maxPumpen > 0 && p.pumpen === maxPumpen) {
-      h.pumpen = mitMaxPumpen === 1 ? "Meiste Pumpen" : "Pumpen gleich";
+      h.pumpen = mitMaxPumpen === 1 ? "meiste" : "gleich";
     }
     out[p.name] = h;
   }
@@ -66,17 +73,14 @@ export function renderGameSession(vm) {
   if (vm.players.length === 0) {
     return emptyState("🎳", "Keine aktiven Spieler", "Starte ein neues Spiel über die Seitenleiste.");
   }
+  const zeigen = hinweiseAn();
   const hinweise = spielstandHinweise(vm.players);
   const fertig = alleRundenGespielt(vm.players);
 
   const rows = vm.players
     .map((p) => {
-      const h = hinweise[p.name];
-      const pills = [
-        p.typ === "Gast" ? `<span class="kb-pill guest">Gast</span>` : "",
-        h.gleichstand ? `<span class="kb-pill gold">Gleichstand</span>` : "",
-        h.pumpen ? `<span class="kb-pill pumpe">${h.pumpen}</span>` : "",
-      ].join("");
+      const h = zeigen ? hinweise[p.name] : { fuehrt: hinweise[p.name].fuehrt, abstand: "", gleichstand: false, pumpen: "" };
+      const pills = p.typ === "Gast" ? `<span class="kb-pill guest">Gast</span>` : "";
       return `
       <div class="game-row ${h.fuehrt ? "winner" : ""}" data-player="${escapeHtml(p.name)}">
         <div class="col-name">
@@ -85,7 +89,7 @@ export function renderGameSession(vm) {
           </div>
           ${h.abstand || pills ? `<div class="pmeta">${h.abstand ? `<span class="pabstand">${h.abstand}</span>` : ""}${pills}</div>` : ""}
         </div>
-        <div class="col-cat">${counterCell(p.name, "pumpen", p.pumpen, "var(--kb-pumpe)")}</div>
+        <div class="col-cat">${counterCell(p.name, "pumpen", p.pumpen, "var(--kb-pumpe)", h.pumpen)}</div>
         <div class="col-cat">${counterCell(p.name, "neuner", p.neuner, "var(--kb-neuner)")}</div>
         <div class="col-cat">${counterCell(p.name, "kranz", p.kranz, "var(--kb-kranz)")}</div>
         ${[0, 1, 2, 3]
@@ -93,7 +97,7 @@ export function renderGameSession(vm) {
             (i) => `<div class="col-rd"><button class="score-cell" data-score="${escapeHtml(p.name)}" data-runde="${i}" aria-label="${escapeHtml(p.name)} Runde ${i + 1}">${p.punkte[i] > 0 ? p.punkte[i] : ""}</button></div>`
           )
           .join("")}
-        <div class="col-sum">${summe(p)}</div>
+        <div class="col-sum"><span class="sum-val ${h.gleichstand ? "tie" : ""}"${h.gleichstand ? ` title="Gleichstand" aria-label="${summe(p)}, Gleichstand"` : ""}>${summe(p)}</span></div>
       </div>
     `;
     })
@@ -105,7 +109,13 @@ export function renderGameSession(vm) {
         <h1>Spielstand</h1>
         <div class="meta">Runde ${vm.runde} · ${vm.players.length} Spieler</div>
       </div>
-      <button class="kb-btn ${fertig ? "prominent" : ""}" data-act="abrechnung">€ Abrechnung</button>
+      <div class="game-header-actions">
+        <label class="hinweise-schalter">
+          <span>Hinweise</span>
+          <button class="kb-toggle ${zeigen ? "on" : ""}" data-act="hinweise" role="switch" aria-checked="${zeigen}" aria-label="Hinweise anzeigen"><span class="knob"></span></button>
+        </label>
+        <button class="kb-btn ${fertig ? "prominent" : ""}" data-act="abrechnung">€ Abrechnung</button>
+      </div>
     </div>
     <div class="game-table-wrap">
       <div class="game-table-scroll">
@@ -125,14 +135,25 @@ export function renderGameSession(vm) {
         </div>
       </div>
     </div>
+    ${
+        zeigen
+          ? `<div class="game-legende" aria-hidden="true">
+               <span><span class="sum-val tie">21</span> Gleichstand</span>
+               <span><span class="val pumpe-meiste">3</span> Meiste Pumpen</span>
+               <span><span class="val pumpe-gleich">2</span> Pumpen gleich</span>
+             </div>`
+          : ""
+      }
   `;
 }
 
-function counterCell(name, field, value, color) {
+function counterCell(name, field, value, color, mark = "") {
+  const markCls = mark === "meiste" ? "pumpe-meiste" : mark === "gleich" ? "pumpe-gleich" : "";
+  const markLabel = mark === "meiste" ? "Meiste Pumpen" : mark === "gleich" ? "Pumpen gleich" : "";
   return `
     <div class="counter-cell">
       <button data-counter="${escapeHtml(name)}" data-field="${field}" data-delta="-1" style="color:${value > 0 ? color : "var(--kb-text-tertiary)"}">−</button>
-      <span class="val" style="color:${value > 0 ? color : "var(--kb-text-tertiary)"}">${value}</span>
+      <span class="val ${markCls}" style="color:${value > 0 ? color : "var(--kb-text-tertiary)"}"${markLabel ? ` title="${markLabel}" aria-label="${value}, ${markLabel}"` : ""}>${value}</span>
       <button data-counter="${escapeHtml(name)}" data-field="${field}" data-delta="1" style="color:${color}">+</button>
     </div>
   `;
@@ -140,6 +161,10 @@ function counterCell(name, field, value, color) {
 
 export function bindGameSession(el, vm, actions) {
   el.querySelectorAll("[data-act='abrechnung']").forEach((b) => b.addEventListener("click", () => actions.abrechnungStarten()));
+  el.querySelector("[data-act='hinweise']")?.addEventListener("click", () => {
+    DB.saveSettings({ spielHinweise: !hinweiseAn() });
+    actions.rerender();
+  });
 
   // iPhone: Hinweis am rechten Rand, solange dort noch Spalten verborgen sind.
   const scroller = el.querySelector(".game-table-scroll");

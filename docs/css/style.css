@@ -589,6 +589,28 @@ select.kb-select {
 .game-row.winner .pname, .game-row.winner .col-sum { color: var(--kb-brass-500); }
 .col-name .pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .col-name .pmeta .kb-pill { font-size: 11px; padding: 1px 7px; white-space: nowrap; }
+
+/* Gleichstände und Pumpen als Markierung direkt am Wert statt als Text:
+   Ring = Gleichstand, gefüllt = allein vorn. Bedeutung steht in der Legende. */
+.sum-val, .val.pumpe-meiste, .val.pumpe-gleich {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; height: 26px; padding: 0 6px; border-radius: 999px;
+  box-sizing: border-box;
+}
+.sum-val.tie { box-shadow: inset 0 0 0 2px var(--kb-brass-400); background: color-mix(in srgb, var(--kb-brass-400) 12%, transparent); }
+.val.pumpe-meiste { background: var(--kb-pumpe); color: #fff !important; }
+.val.pumpe-gleich { box-shadow: inset 0 0 0 2px var(--kb-pumpe); }
+.game-legende {
+  display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center;
+  max-width: 960px; margin: -12px auto 0; padding: 0 18px 24px;
+  font-size: 12px; color: var(--kb-text-secondary);
+}
+.game-legende > span { display: inline-flex; align-items: center; gap: 6px; }
+.game-legende .sum-val, .game-legende .val { font-size: 12px; font-weight: 700; height: 22px; min-width: 26px; }
+.game-legende .sum-val { color: var(--kb-text); }
+.game-legende .val.pumpe-gleich { color: var(--kb-pumpe); }
+.game-header-actions { display: flex; align-items: center; gap: 14px; }
+.hinweise-schalter { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--kb-text-secondary); cursor: pointer; }
 .col-name .pabstand { font-size: 12px; color: var(--kb-text-secondary); font-variant-numeric: tabular-nums; }
 .game-row.winner .pabstand { color: var(--kb-brass-600); font-weight: 600; }
 .col-cat { width: 88px; text-align: center; flex-shrink: 0; }
@@ -801,8 +823,8 @@ select.kb-select {
      (overflow-x macht den Container auch vertikal zum Scroll-Container). */
   .game-table-scroll {
     overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 14px;
-    max-height: calc(100vh - 160px);
-    max-height: calc(100dvh - 160px);
+    max-height: calc(100vh - 210px);
+    max-height: calc(100dvh - 210px);
   }
   .game-table { min-width: max-content; }
   .game-row .col-name {
@@ -826,6 +848,9 @@ select.kb-select {
     transition: opacity 150ms ease;
   }
   .game-table-wrap.more-right::after { opacity: 1; }
+  .game-header-bar { flex-wrap: wrap; row-gap: 10px; }
+  .game-header-actions { width: 100%; justify-content: space-between; }
+  .game-header-actions .kb-btn { white-space: nowrap; }
 }
 
 /* ---------- Responsive ---------- */

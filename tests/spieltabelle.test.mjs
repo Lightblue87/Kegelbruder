@@ -21,9 +21,9 @@ test("Hinweise: Führung, Abstand, Gleichstand und meiste Pumpen", async () => {
     spieler("Eva", [5, 7, 6, 0], 2),
   ]);
   assert.deepEqual(h.Dieter, { fuehrt: true, abstand: "+5 vorn", gleichstand: false, pumpen: "" });
-  assert.deepEqual(h.Anna, { fuehrt: false, abstand: "−5 zur Spitze", gleichstand: true, pumpen: "Pumpen gleich" });
+  assert.deepEqual(h.Anna, { fuehrt: false, abstand: "−5 zur Spitze", gleichstand: true, pumpen: "gleich" });
   assert.equal(h.Bernd.gleichstand, true);
-  assert.equal(h.Eva.pumpen, "Pumpen gleich");
+  assert.equal(h.Eva.pumpen, "gleich");
   assert.equal(h.Eva.gleichstand, false);
 
   const top = await page.evaluate(async (players) => {
@@ -33,7 +33,7 @@ test("Hinweise: Führung, Abstand, Gleichstand und meiste Pumpen", async () => {
   // Gleichstand an der Spitze: keine Krone, beide als Gleichstand markiert, A hat allein die meisten Pumpen
   assert.equal(top.A.fuehrt, false);
   assert.equal(top.A.gleichstand && top.B.gleichstand, true);
-  assert.equal(top.A.pumpen, "Meiste Pumpen");
+  assert.equal(top.A.pumpen, "meiste");
   assert.equal(top.C.abstand, "−9 zur Spitze");
   await context.close();
 });
@@ -145,5 +145,55 @@ test("iPhone: Kopfzeile bleibt bei langer Spielerliste sichtbar", async () => {
   const top = await page.evaluate(() => document.querySelector(".game-table-scroll").scrollTop);
   await page.evaluate(() => document.querySelector("[data-counter='Spieler12'][data-field='neuner'][data-delta='1']").click());
   assert.equal(await page.evaluate(() => document.querySelector(".game-table-scroll").scrollTop), top);
+  await context.close();
+});
+
+test("Gleichstände als Markierung am Wert, Hinweise per Schalter ein- und ausblendbar", async () => {
+  const context = await env.newContext();
+  const { page } = await env.openIn(context);
+  await page.evaluate(async () => {
+    const { createVm } = await import("./js/state.js");
+    const vm = createVm();
+    const names = ["Anna", "Bernd", "Carla"];
+    for (const n of names) vm.spielerHinzufügen(n, "Stamm", 0);
+    vm.starteNeuesSpiel();
+    vm.berechneStartgebuehren(Object.fromEntries(names.map((n) => [n, true])), {});
+    vm.spielStarten(names, []);
+    vm.updatePunkte("Anna", 0, 7);
+    vm.updatePunkte("Bernd", 0, 7);
+    vm.updatePunkte("Carla", 0, 5);
+    vm.updatePumpen("Anna", 1);
+    vm.updatePumpen("Bernd", 1);
+  });
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector("[data-route='settings']");
+  await page.evaluate(() => document.querySelector("[data-route='game']")?.click());
+  await page.waitForSelector(".game-table");
+
+  const zaehle = () =>
+    page.evaluate(() => ({
+      tie: document.querySelectorAll(".game-row .sum-val.tie").length,
+      pumpe: document.querySelectorAll(".game-row .val.pumpe-gleich").length,
+      abstand: document.querySelectorAll(".game-row .pabstand").length,
+      legende: document.querySelectorAll(".game-legende").length,
+      textPills: [...document.querySelectorAll(".game-row .kb-pill")].map((e) => e.textContent),
+    }));
+  let z = await zaehle();
+  assert.deepEqual(z, { tie: 2, pumpe: 2, abstand: 1, legende: 1, textPills: [] });
+
+  await page.click("[data-act='hinweise']");
+  z = await zaehle();
+  assert.deepEqual(z, { tie: 0, pumpe: 0, abstand: 0, legende: 0, textPills: [] });
+  assert.equal(await page.getAttribute("[data-act='hinweise']", "aria-checked"), "false");
+
+  // Einstellung überlebt einen Neustart
+  await page.reload();
+  await page.waitForSelector("[data-route='settings']");
+  await page.evaluate(() => document.querySelector("[data-route='game']")?.click());
+  await page.waitForSelector(".game-table");
+  assert.equal((await zaehle()).tie, 0);
+  await page.click("[data-act='hinweise']");
+  assert.equal((await zaehle()).tie, 2);
   await context.close();
 });
