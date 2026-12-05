@@ -211,7 +211,7 @@ mit der Gebührenlogik verknüpft. Inhalt:
   - localStorage enthält das Theme, die Sync-Einstellungen (inklusive Schlüssel
     im Klartext) und `kegelbruder_vollnamen`.
 - Service Worker (`sw.js`):
-  - `CACHE_NAME = "kegelbrueder-v12"`
+  - `CACHE_NAME = "kegelbrueder-v13"`
   - Cache-first mit Aktualisierung im Hintergrund
   - Ein Update wird erst über das Banner „Jetzt aktualisieren“ aktiv
     (`SKIP_WAITING`), damit ein laufendes Spiel nicht unterbrochen wird.
@@ -277,7 +277,15 @@ die DB in einem OneDrive-Ordner, die iOS-App in einem iCloud-Drive-Ordner.
   - `PUT /sync/:clubId` mit `{baseRevision, deviceId, deviceName, dbBase64}`.
 - Auth: gemeinsamer Bearer-Token. CORS `*`.
 - Konflikt: `baseRevision` ≠ Remote-Revision → **409**. Die PWA bietet dann
-  „Jetzt laden“ an. Es gibt weder Merge noch Force-Upload.
+  zwei Wege an, einen Merge gibt es nicht:
+  - „Jetzt laden“: den Serverstand übernehmen.
+  - „Server überschreiben…“: Ein Warndialog nennt Gerät und Zeitpunkt des
+    Serverstands. Der Button bleibt gesperrt, bis exakt `ÜBERSCHREIBEN`
+    eingetippt ist (generisch über `confirmText` in `alertHostRender`,
+    `components.js`). Danach lädt `SyncClient.forceUpload` mit der Revision aus
+    der 409-Antwort als `baseRevision` hoch. Hat inzwischen jemand anderes
+    hochgeladen, kommt erneut 409, statt einen ungesehenen Stand zu
+    überschreiben. Der Worker musste dafür nicht geändert werden.
 - PWA-Einstellungen: Endpunkt, Club-ID (Standard `kegelbrueder`), Schlüssel,
   Gerätename. Der Sync wird nur manuell ausgelöst.
 - Ob und unter welcher URL der Worker produktiv läuft, geht aus dem Repository
@@ -313,8 +321,8 @@ Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡
   Upload bekommt deshalb 409 statt den Remote-Stand zu überschreiben.
 - ✅ Behoben 05.12.2026: Auch ein **Datei-Import** vergisst die Revision.
   Ein Upload danach bekommt 409, statt den Remote-Stand zu überschreiben.
-  Folge: Ein importierter Stand lässt sich derzeit nicht hochladen, solange
-  auf dem Server bereits ein Snapshot liegt (kein „trotzdem hochladen“).
+  Bewusst überschreiben geht nach einem 409 über „Server überschreiben…“
+  (siehe §6).
 - 🟠 Offen: Sync und Import sind auch während eines laufenden Spiels möglich.
 - 🟠 Der Service Worker cacht jeden GET-Request, auch fremde Origins
   (`sw.js:63-79`). Damit landen auch Sync-Antworten samt DB im Cache, und

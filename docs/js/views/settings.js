@@ -27,6 +27,7 @@ export function mountSettings(el, vm, ctx) {
   let importMsg = null;
   let syncMsg = null;
   let syncMsg409 = false;
+  let remote409 = null; // remote metadata from the last 409 response
   let syncBusy = false;
   const theme = DB.getSettings().theme || "system";
   let syncSettings = SyncClient.getSettings();
@@ -125,7 +126,8 @@ export function mountSettings(el, vm, ctx) {
             </div>
             ${syncMsg ? `<div class="kb-row-divider"></div><div style="padding:10px 16px;font-size:13px;line-height:1.6;color:${syncMsg.ok ? "var(--kb-success)" : "var(--kb-danger)"};display:flex;align-items:center;gap:12px;flex-wrap:wrap">
               <span>${syncMsg.lines.map((l) => escapeHtml(l)).join("<br>")}</span>
-              ${syncMsg409 ? `<button class="kb-btn" data-sync-act="download" style="flex-shrink:0">Jetzt laden</button>` : ""}
+              ${syncMsg409 ? `<button class="kb-btn" data-sync-act="download" style="flex-shrink:0">Jetzt laden</button>
+              <button class="kb-btn tint-danger" data-sync-act="force-upload" style="flex-shrink:0">Server überschreiben…</button>` : ""}
             </div>` : ""}
             <div class="kb-row-divider"></div>
             <div style="padding:10px 16px;font-size:12px;color:var(--kb-text-secondary)">
@@ -188,12 +190,20 @@ export function mountSettings(el, vm, ctx) {
   function setSyncMessage(ok, lines) {
     // lines can be a string (single line) or an array of strings
     syncMsg = { ok, lines: Array.isArray(lines) ? lines : [lines] };
-    if (ok) syncMsg409 = false;
+    if (ok) {
+      syncMsg409 = false;
+      remote409 = null;
+    }
     syncSettings = SyncClient.getSettings();
     render();
   }
 
   async function runSyncAction(action) {
+    if (action === "force-upload") {
+      // Only opens the confirmation; keeps the 409 message visible if cancelled.
+      confirmForceUpload();
+      return;
+    }
     if (!navigator.onLine) {
       setSyncMessage(false, "Kein Internet. Bitte Verbindung prüfen und erneut versuchen.");
       return;
@@ -238,6 +248,7 @@ export function mountSettings(el, vm, ctx) {
     } catch (e) {
       if (e.status === 409) {
         syncMsg409 = true;
+        remote409 = e.body || null;
         setSyncMessage(false, "Remote ist neuer als dieses Gerät. Bitte erst Remote laden.");
       } else {
         setSyncMessage(false, e.message || String(e));
@@ -248,6 +259,58 @@ export function mountSettings(el, vm, ctx) {
         render();
       }
     }
+  }
+
+  function confirmForceUpload() {
+    const remote = remote409 || {};
+    const herkunft = [
+      remote.deviceName ? `von „${remote.deviceName}“` : "",
+      remote.updatedAt ? `hochgeladen am ${formatDateTime(remote.updatedAt)}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    vm.alert = {
+      title: "Server-Daten überschreiben?",
+      message:
+        `Auf dem Server liegt ein anderer Stand${herkunft ? ` (${herkunft})` : ""}. ` +
+        "Er wird durch die Daten dieses Geräts ERSETZT. Alle Änderungen, die nur auf dem Server bzw. anderen Geräten " +
+        "gemacht wurden (Kasse, Spieler, Archiv), gehen dabei verloren. Das kann nicht rückgängig gemacht werden.",
+      confirmText: "ÜBERSCHREIBEN",
+      buttons: [
+        { label: "Abbrechen", role: "cancel" },
+        {
+          label: "Server überschreiben",
+          role: "destructive",
+          onClick: () => runForceUpload(remote.revision ?? null).catch((e) => handleSyncError(e)),
+        },
+      ],
+    };
+    ctx.showAlert(vm.alert);
+  }
+
+  function handleSyncError(e) {
+    if (e.status === 409) {
+      syncMsg409 = true;
+      remote409 = e.body || null;
+      setSyncMessage(false, "Auf dem Server liegt inzwischen ein noch neuerer Stand. Bitte erneut prüfen.");
+    } else {
+      setSyncMessage(false, e.message || String(e));
+    }
+    syncBusy = false;
+    render();
+  }
+
+  async function runForceUpload(expectedRevision) {
+    if (!navigator.onLine) {
+      setSyncMessage(false, "Kein Internet. Bitte Verbindung prüfen und erneut versuchen.");
+      return;
+    }
+    syncBusy = true;
+    syncMsg = null;
+    render();
+    const remote = await SyncClient.forceUpload(DB.exportDb(), expectedRevision);
+    syncBusy = false;
+    setSyncMessage(true, [`Server überschrieben · Neue Revision: ${remote.revision}`]);
   }
 
   async function runDownload() {

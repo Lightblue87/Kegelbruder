@@ -150,10 +150,20 @@ export const SyncClient = {
     this.saveSettings({ lastRevision: null });
   },
 
-  async upload(dbBytes) {
+  /**
+   * Deliberately replaces the remote snapshot after a 409. `expectedRevision`
+   * must be the remote revision the user was warned about: if someone else
+   * uploaded in the meantime, the worker answers 409 again instead of the
+   * user overwriting a state they never saw.
+   */
+  async forceUpload(dbBytes, expectedRevision) {
+    return this.upload(dbBytes, expectedRevision);
+  },
+
+  async upload(dbBytes, baseRevisionOverride) {
     const settings = this.getSettings();
     const payload = {
-      baseRevision: settings.lastRevision,
+      baseRevision: baseRevisionOverride !== undefined ? baseRevisionOverride : settings.lastRevision,
       deviceId: settings.deviceId,
       deviceName: settings.deviceName,
       dbBase64: bytesToBase64(dbBytes),
