@@ -63,12 +63,16 @@ function mountDetail() {
 }
 
 function renderGameDetail() {
-  // Seitliche Position der Tabelle (iPhone) über das Neuzeichnen retten,
-  // sonst springt sie nach jeder Eingabe zurück an den linken Rand.
-  const scrollLeft = detailEl.querySelector(".game-table-scroll")?.scrollLeft || 0;
+  // Scroll-Position der Tabelle (iPhone) über das Neuzeichnen retten,
+  // sonst springt sie nach jeder Eingabe zurück an den Anfang.
+  const alt = detailEl.querySelector(".game-table-scroll");
+  const { scrollLeft = 0, scrollTop = 0 } = alt || {};
   detailEl.innerHTML = renderGameSession(vm);
   const scroller = detailEl.querySelector(".game-table-scroll");
-  if (scroller && scrollLeft) scroller.scrollLeft = scrollLeft;
+  if (scroller) {
+    scroller.scrollLeft = scrollLeft;
+    scroller.scrollTop = scrollTop;
+  }
   bindGameSession(detailEl, vm, {
     rerender: () => {
       renderGameDetail();

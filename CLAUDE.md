@@ -456,8 +456,10 @@ Speicher gibt es `env.newContext()` und `env.openIn(context, init, selector)`.
       Abrechnen möglich, mit Rückfrage „Spiel vorzeitig abrechnen?“. Hinweis:
       Eine echte Runde mit 0 Punkten gilt dabei als leer.
     - Die Tabelle liegt auf einer deckenden Karte. Bis 760 px Breite scrollt
-      sie für sich seitlich, die Namensspalte bleibt stehen, und ein Verlauf
-      am rechten Rand zeigt weitere Spalten an (`.more-right`).
+      sie in beide Richtungen selbst (begrenzte Höhe, damit die Kopfzeile oben
+      kleben bleibt), die Namensspalte bleibt stehen, und ein Verlauf am
+      rechten Rand zeigt weitere Spalten an (`.more-right`). `renderGameDetail`
+      rettet `scrollLeft`/`scrollTop` über das Neuzeichnen.
 
 ## 10. Offene Grundsatzfragen
 

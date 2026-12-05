@@ -797,7 +797,13 @@ select.kb-select {
 
 /* iPhone als Notlösung: Tabelle scrollt für sich, Namen bleiben stehen */
 @media (max-width: 760px) {
-  .game-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; }
+  /* Scrollt in beide Richtungen selbst, damit die Kopfzeile oben kleben bleibt
+     (overflow-x macht den Container auch vertikal zum Scroll-Container). */
+  .game-table-scroll {
+    overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 14px;
+    max-height: calc(100vh - 160px);
+    max-height: calc(100dvh - 160px);
+  }
   .game-table { min-width: max-content; }
   .game-row .col-name {
     flex: 0 0 136px; width: 136px; min-width: 0;

@@ -113,3 +113,37 @@ test("iPhone: Namen bleiben beim seitlichen Scrollen stehen, rechter Rand zeigt 
   assert.equal(danach.hinweis, false);
   await context.close();
 });
+
+test("iPhone: Kopfzeile bleibt bei langer Spielerliste sichtbar", async () => {
+  const { page, context } = await env.open(null, { width: 390, height: 700 });
+  await page.evaluate(async () => {
+    const { createVm } = await import("./js/state.js");
+    const vm = createVm();
+    const names = Array.from({ length: 14 }, (_, i) => `Spieler${i + 1}`);
+    for (const n of names) vm.spielerHinzufügen(n, "Stamm", 0);
+    vm.starteNeuesSpiel();
+    vm.berechneStartgebuehren(Object.fromEntries(names.map((n) => [n, true])), {});
+    vm.spielStarten(names, []);
+  });
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector("[data-route='settings']");
+  await page.evaluate(() => document.querySelector("[data-route='game']")?.click());
+  await page.waitForSelector(".game-table-scroll");
+  const r = await page.evaluate(() => {
+    const s = document.querySelector(".game-table-scroll");
+    const kopf = () => document.querySelector(".game-row.header").getBoundingClientRect().top;
+    const vorher = kopf();
+    s.scrollTop = 300;
+    return { scrollt: s.scrollTop > 0, vorher, nachher: kopf(), sichtbarUnten: s.getBoundingClientRect().bottom <= innerHeight };
+  });
+  assert.equal(r.scrollt, true, "die Tabelle scrollt selbst vertikal");
+  assert.equal(Math.round(r.nachher), Math.round(r.vorher), "Kopfzeile bleibt stehen");
+  assert.equal(r.sichtbarUnten, true);
+
+  // Eingabe weiter unten: senkrechte Position bleibt erhalten
+  const top = await page.evaluate(() => document.querySelector(".game-table-scroll").scrollTop);
+  await page.evaluate(() => document.querySelector("[data-counter='Spieler12'][data-field='neuner'][data-delta='1']").click());
+  assert.equal(await page.evaluate(() => document.querySelector(".game-table-scroll").scrollTop), top);
+  await context.close();
+});
