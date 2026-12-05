@@ -21,15 +21,14 @@ const IDB_KEY = "kegelbruder.db";
 const LEGACY_LOCALSTORAGE_KEY = "kegelbruder_v1"; // from the first JSON-based PWA build
 const LEGACY_MIGRATION_DONE_KEY = "kegelbruder_v1_migrated";
 const UI_SETTINGS_KEY = "kegelbruder_pwa_ui_settings"; // PWA-only prefs, not part of the club schema
-// vollname is PWA-only and stored in localStorage so Desktop/iOS DELETE+re-insert cycles
-// can never wipe it (those clients omit the column entirely).
+// Früher wurden Vollnamen zusätzlich in localStorage gehalten, weil Desktop/iOS die
+// DB-Spalte beim Neuschreiben verloren. Diese Clients sind eingefroren; die DB ist
+// jetzt die einzige Quelle. Der alte Schlüssel wird einmalig übernommen und gelöscht
+// (migrateVollnamenAusLocalStorage), sonst überschrieb er synchronisierte Werte.
 const VOLLNAME_KEY = "kegelbruder_vollnamen"; // { [name]: vollname }
 
 function ladeVollnamen() {
   try { return JSON.parse(localStorage.getItem(VOLLNAME_KEY) || "{}"); } catch { return {}; }
-}
-function speichereVollnamen(map) {
-  localStorage.setItem(VOLLNAME_KEY, JSON.stringify(map));
 }
 
 const SCHEMA_SQL = `
@@ -218,6 +217,15 @@ function applyMigrations() {
   }
 }
 
+function migrateVollnamenAusLocalStorage() {
+  if (localStorage.getItem(VOLLNAME_KEY) === null) return;
+  const vollnamen = ladeVollnamen();
+  for (const [name, vollname] of Object.entries(vollnamen)) {
+    if (vollname) run("UPDATE mitglieder SET vollname = ? WHERE name = ? AND vollname = ''", [vollname, name]);
+  }
+  localStorage.removeItem(VOLLNAME_KEY);
+}
+
 function persist() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -382,36 +390,47 @@ export const DB = {
     const wasmDir = new URL("../vendor/sql-js/", import.meta.url).href;
     SQL = await window.initSqlJs({ locateFile: (file) => wasmDir + file });
     const existing = await idbLoad();
-    await openFresh(existing);
+    try {
+      await openFresh(existing);
+    } catch (e) {
+      // Gespeicherte Datenbank lässt sich nicht öffnen → Startbildschirm bietet
+      // Sichern und Verwerfen an (main.js), statt in einer Sackgasse zu enden.
+      const err = new Error(`Die gespeicherte Datenbank ist beschädigt (${e?.message || e}).`);
+      err.code = "DB_DEFEKT";
+      throw err;
+    }
     if (!existing) migrateLegacyJsonIfPresent();
+    migrateVollnamenAusLocalStorage();
     persist();
+  },
+
+  /** Rohdaten der gespeicherten Datenbank (auch wenn sie defekt ist), für eine Sicherung. */
+  async ladeRohdaten() {
+    return idbLoad();
+  },
+
+  /** Löscht die lokal gespeicherte Datenbank. Danach startet die App leer. */
+  async verwerfeLokaleDaten() {
+    const db = await idbOpen();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(IDB_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
   },
 
   // ---- Mitglieder ----
   ladeMitglieder() {
-    const vollnamen = ladeVollnamen();
     const result = {};
     for (const row of queryAll("SELECT name, vollname, typ, offene_zahlung FROM mitglieder")) {
       result[row.name] = defaultPlayerData(row.typ);
-      // localStorage takes precedence — Desktop/iOS re-inserts wipe the DB column
-      result[row.name].vollname = vollnamen[row.name] ?? row.vollname ?? "";
+      result[row.name].vollname = row.vollname ?? "";
       result[row.name].offene_zahlung = row.offene_zahlung;
     }
     return result;
   },
   speichereMitglieder(players) {
-    // Persist vollname to localStorage so it survives Desktop/iOS DB overwrites.
-    const vollnamen = ladeVollnamen();
-    for (const [name, d] of Object.entries(players)) {
-      if (d.vollname) vollnamen[name] = d.vollname;
-      else delete vollnamen[name];
-    }
-    // Remove entries for deleted members.
-    for (const name of Object.keys(vollnamen)) {
-      if (!players[name]) delete vollnamen[name];
-    }
-    speichereVollnamen(vollnamen);
-
     withTransaction(() => {
       run("DELETE FROM mitglieder");
       for (const [name, d] of Object.entries(players)) {
@@ -674,6 +693,7 @@ export const DB = {
     sq = new SQL.Database();
     sq.run(SCHEMA_SQL);
     ensureDefaultKasse();
+    applyMigrations(); // legt u. a. das Standard-Regelbuch wieder an
     persist();
   },
 };

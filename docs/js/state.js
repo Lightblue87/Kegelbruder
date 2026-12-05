@@ -77,15 +77,13 @@ class Store {
     this.runde = 0;
     this.abgerechnet = false;
     this.gameRunning = false;
-
-    this.billingRows = [];
-    this.billingGezahlt = {};
     this.tiebreakExtras = {};
     this.pumpRank = {};
 
     this.sessionTx = [];
     this.preSessionSchulden = {};
     this.sessionSchuldDelta = {}; // { name: Schuldänderung durch die Anwesenheit }
+    this.sessionNeueGäste = []; // in dieser Anwesenheit neu angelegte Gäste
 
     this.pendingAttendees = [];
     this.pendingGäste = [];
@@ -129,6 +127,7 @@ class Store {
     this.sessionTx = Array.isArray(session.sessionTx) ? session.sessionTx : [];
     this.preSessionSchulden = session.preSessionSchulden || {};
     this.sessionSchuldDelta = session.sessionSchuldDelta || {};
+    this.sessionNeueGäste = Array.isArray(session.sessionNeueGäste) ? session.sessionNeueGäste : [];
     this.tiebreakExtras = session.tiebreakExtras || {};
     this.pumpRank = session.pumpRank || {};
   }
@@ -142,7 +141,7 @@ class Store {
     // An attendance that was charged but never turned into a running game (reload
     // or sheet closed during player sorting) must be undone first — otherwise the
     // new attendance would charge Startgeld/Strafe a second time.
-    if (Object.keys(this.preSessionSchulden).length > 0) this.rollbackStartgebuehren();
+    if (Object.keys(this.preSessionSchulden).length > 0 || this.sessionNeueGäste.length > 0) this.rollbackStartgebuehren();
     if (Object.keys(this.mitglieder).length === 0) {
       this.alert = {
         title: "Keine Spieler",
@@ -155,12 +154,11 @@ class Store {
     this.sessionTx = [];
     this.preSessionSchulden = {};
     this.sessionSchuldDelta = {};
+    this.sessionNeueGäste = [];
     this.pendingAttendees = [];
     this.pendingGäste = [];
     this.tiebreakExtras = {};
     this.pumpRank = {};
-    this.billingRows = [];
-    this.billingGezahlt = {};
     this.runde = 1;
     this.abgerechnet = false;
     this.notify();
@@ -225,7 +223,7 @@ class Store {
   }
 
   rollbackStartgebuehren() {
-    if (Object.keys(this.preSessionSchulden).length === 0) return;
+    if (Object.keys(this.preSessionSchulden).length === 0 && this.sessionNeueGäste.length === 0) return;
 
     const k = clone(this.kasse);
     for (const tx of [...this.sessionTx].reverse()) {
@@ -249,6 +247,7 @@ class Store {
     this.sessionTx = [];
     this.preSessionSchulden = {};
     this.sessionSchuldDelta = {};
+    this.sessionNeueGäste = [];
     this.pendingAttendees = [];
     this.pendingGäste = [];
     this._speichereSession();
@@ -335,6 +334,7 @@ class Store {
   berechneBillingRows() {
     const ranking = this.resolveRanking();
     if (this.players.length === 0) return [];
+    const mitglieder = this._aktuelleMitgliederAusState();
     const rows = [];
     ranking.forEach((player, i) => {
       const myPumpen = player.pumpen + (this.tiebreakExtras[player.name]?.pumpen || 0);
@@ -352,6 +352,8 @@ class Store {
         platz: i + 1,
         player,
         zuZahlen: round2(pumpenBetrag + neunerBetrag + kranzBetrag),
+        // bereits offene Schuld (Altschulden + Startgeld/Strafe aus der Anwesenheit)
+        offeneSchuld: round2(mitglieder[player.name]?.offene_zahlung ?? player.offene_zahlung ?? 0),
         gezahlt: 0,
         perKarte: false,
         pumpenAnzahl: myPumpen,
@@ -482,11 +484,10 @@ class Store {
     this.gameRunning = false;
     this.tiebreakExtras = {};
     this.pumpRank = {};
-    this.billingRows = [];
-    this.billingGezahlt = {};
     this.sessionTx = [];
     this.preSessionSchulden = {};
     this.sessionSchuldDelta = {};
+    this.sessionNeueGäste = [];
     this.pendingAttendees = [];
     this.pendingGäste = [];
     this.players = [];
@@ -520,8 +521,7 @@ class Store {
     this.sessionTx = [];
     this.preSessionSchulden = {};
     this.sessionSchuldDelta = {};
-    this.billingRows = [];
-    this.billingGezahlt = {};
+    this.sessionNeueGäste = [];
     this.tiebreakExtras = {};
     this.pumpRank = {};
     this.pendingAttendees = [];
@@ -630,8 +630,7 @@ class Store {
     this.sessionTx = [];
     this.preSessionSchulden = {};
     this.sessionSchuldDelta = {};
-    this.billingRows = [];
-    this.billingGezahlt = {};
+    this.sessionNeueGäste = [];
     this.tiebreakExtras = {};
     this.pumpRank = {};
     this.pendingAttendees = [];
@@ -815,11 +814,27 @@ class Store {
         mitglieder[name].offene_zahlung = round2(Math.max(0, mitglieder[name].offene_zahlung - delta));
       }
     }
+    // Gäste, die erst in dieser Anwesenheit angelegt wurden, wieder entfernen –
+    // aber nur, wenn sie danach nichts mehr offen haben (sonst ist inzwischen
+    // etwas anderes mit ihnen passiert und der Datensatz bleibt erhalten).
+    for (const name of this.sessionNeueGäste) {
+      const gast = mitglieder[name];
+      if (gast && gast.typ === "Gast" && round2(gast.offene_zahlung) === 0) delete mitglieder[name];
+    }
+  }
+
+  /** Legt einen neuen Gast für die laufende Anwesenheit an und merkt ihn für Rücknahmen. */
+  gastFuerSessionAnlegen(name) {
+    if (this._playerNameExists(name, this._aktuelleMitgliederAusState())) return;
+    this.spielerHinzufügen(name, "Gast", 0);
+    if (!this.sessionNeueGäste.includes(name)) this.sessionNeueGäste.push(name);
+    this._speichereSession();
   }
 
   _sessionSnapshot() {
     const leer =
       this.sessionTx.length === 0 &&
+      this.sessionNeueGäste.length === 0 &&
       Object.keys(this.preSessionSchulden).length === 0 &&
       Object.keys(this.tiebreakExtras).length === 0 &&
       Object.keys(this.pumpRank).length === 0;
@@ -828,6 +843,7 @@ class Store {
       sessionTx: this.sessionTx,
       preSessionSchulden: this.preSessionSchulden,
       sessionSchuldDelta: this.sessionSchuldDelta,
+      sessionNeueGäste: this.sessionNeueGäste,
       tiebreakExtras: this.tiebreakExtras,
       pumpRank: this.pumpRank,
     };

@@ -35,14 +35,21 @@ export async function setup() {
     url,
     /** Opens the app in a fresh context; `init` runs before any page script. */
     async open(init, viewport = { width: 1200, height: 900 }) {
-      // serviceWorkers: block → Tests sehen immer den aktuellen Code, nie einen Cache.
       const context = await browser.newContext({ viewport, serviceWorkers: "block" });
+      return this.openIn(context, init);
+    },
+    /** Neuer, leerer Kontext (eigener Speicher) – für Tests mit mehreren Seitenaufrufen. */
+    newContext(viewport = { width: 1200, height: 900 }) {
+      return browser.newContext({ viewport, serviceWorkers: "block" });
+    },
+    async openIn(context, init, waitSelector = "[data-route='settings']") {
+      // serviceWorkers: block → Tests sehen immer den aktuellen Code, nie einen Cache.
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       if (init) await page.addInitScript(init);
       await page.goto(url);
-      await page.waitForFunction(() => document.querySelector("[data-route='settings']"), null, { timeout: 15000 });
+      await page.waitForSelector(waitSelector, { timeout: 15000 });
       return { page, errors, context };
     },
     async close() {

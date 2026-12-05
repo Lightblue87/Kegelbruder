@@ -5,20 +5,9 @@ import { bindNumField } from "../numpad.js";
 import { alertHostRender } from "../components.js";
 
 export function mountBilling(card, vm, ctx) {
-  let rows = vm.berechneBillingRows();
-  let gezahltStr = {};
+  const rows = vm.berechneBillingRows();
+  const gezahltStr = {};
   let abrechnenInFlight = false;
-
-  if (vm.billingRows.length > 0) {
-    const saved = {};
-    for (const r of vm.billingRows) if (!saved[r.player.name]) saved[r.player.name] = r;
-    rows = rows.map((r) => {
-      const s = saved[r.player.name];
-      if (s) return { ...r, gezahlt: s.gezahlt, perKarte: s.perKarte };
-      return r;
-    });
-    gezahltStr = { ...vm.billingGezahlt };
-  }
 
   function render() {
     const barZahlungen = rows.filter((r) => !r.perKarte).reduce((a, r) => a + r.gezahlt, 0);
@@ -61,7 +50,11 @@ export function mountBilling(card, vm, ctx) {
 
   function billingRowHtml(row, i) {
     const isWinner = row.platz === 1;
-    const spende = Math.max(0, row.gezahlt - row.zuZahlen);
+    // Gebucht wird so: Die Zahlung tilgt zuerst die GESAMTE offene Schuld
+    // (Altschulden + Startgeld aus der Anwesenheit + diese Strafe), erst der
+    // Rest ist Spende (state.js, abrechnungSpeichern). Die Anzeige muss dazu passen.
+    const offen = row.offeneSchuld ?? 0;
+    const spende = Math.max(0, row.gezahlt - (offen + row.zuZahlen));
     return `
       <div style="padding:10px 16px;${isWinner ? "background:color-mix(in srgb, var(--kb-brass-400) 6%, transparent)" : ""}">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
@@ -75,6 +68,7 @@ export function mountBilling(card, vm, ctx) {
           <div>
             <div style="font-size:12px;color:var(--kb-text-secondary)">Zu zahlen</div>
             <div style="font-weight:700;color:var(--kb-danger)" class="u-mono">${money(row.zuZahlen)}</div>
+            ${offen > 0 ? `<div style="font-size:11px;color:var(--kb-text-secondary)" class="u-mono">+ ${money(offen)} bereits offen</div>` : ""}
           </div>
           <div>
             <div style="font-size:12px;color:var(--kb-text-secondary)">Gezahlt</div>
@@ -116,11 +110,7 @@ export function mountBilling(card, vm, ctx) {
           {
             label: "Ja, abbrechen",
             role: "destructive",
-            onClick: () => {
-              vm.billingRows = [];
-              vm.billingGezahlt = {};
-              ctx.close();
-            },
+            onClick: () => ctx.close(),
           },
         ],
       };
@@ -142,6 +132,7 @@ export function mountBilling(card, vm, ctx) {
               vm.abrechnungSpeichern(rows);
               ctx.close();
               ctx.rerenderApp();
+              ctx.zeigeArchivFehler();
             },
           },
         ],

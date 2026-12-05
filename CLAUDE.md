@@ -215,7 +215,7 @@ mit der Gebührenlogik verknüpft. Inhalt:
   - localStorage enthält das Theme, die Sync-Einstellungen (inklusive Schlüssel
     im Klartext) und `kegelbruder_vollnamen`.
 - Service Worker (`sw.js`):
-  - `CACHE_NAME = "kegelbrueder-v14"`
+  - `CACHE_NAME = "kegelbrueder-v15"`
   - Cache-first mit Aktualisierung im Hintergrund
   - Ein Update wird erst über das Banner „Jetzt aktualisieren“ aktiv
     (`SKIP_WAITING`), damit ein laufendes Spiel nicht unterbrochen wird.
@@ -269,6 +269,93 @@ manuellen Export/Import der `.db`-Datei in den Einstellungen.
 
 Die eingefrorenen Clients hatten keinen echten Sync: Die Desktop-App erwartete
 die DB in einem OneDrive-Ordner, die iOS-App in einem iCloud-Drive-Ordner.
+
+### Sync-Worker (`sync-worker/worker.js`)
+
+- Cloudflare Worker mit KV-Binding `KBG_SYNC` und Secret `SYNC_SECRET`.
+  Deploy per `wrangler deploy` (siehe `sync-worker/README.md` und
+  `wrangler.toml.example`).
+- Endpunkte:
+  - `GET /sync/:clubId` liefert Metadaten (Revision, Gerät, Zeitpunkt).
+  - `GET /sync/:clubId?includeDb=1` liefert zusätzlich `dbBase64`.
+  - `PUT /sync/:clubId` mit `{baseRevision, deviceId, deviceName, dbBase64}`.
+- Auth: gemeinsamer Bearer-Token. CORS `*`.
+- Konflikt: `baseRevision` ≠ Remote-Revision → **409**. Die PWA bietet dann
+  zwei Wege an, einen Merge gibt es nicht:
+  - „Jetzt laden“: den Serverstand übernehmen.
+  - „Server überschreiben…“: Ein Warndialog nennt Gerät und Zeitpunkt des
+    Serverstands. Der Button bleibt gesperrt, bis exakt `ÜBERSCHREIBEN`
+    eingetippt ist (generisch über `confirmText` in `alertHostRender`,
+    `components.js`). Danach lädt `SyncClient.forceUpload` mit der Revision aus
+    der 409-Antwort als `baseRevision` hoch. Hat inzwischen jemand anderes
+    hochgeladen, kommt erneut 409, statt einen ungesehenen Stand zu
+    überschreiben. Der Worker musste dafür nicht geändert werden.
+- PWA-Einstellungen: Endpunkt, Club-ID (Standard `kegelbrueder`), Schlüssel,
+  Gerätename. Der Sync wird nur manuell ausgelöst.
+- Ob und unter welcher URL der Worker produktiv läuft, geht aus dem Repository
+  nicht hervor.
+
+---
+
+## 7. Kosten / Betrieb
+
+Alles läuft kostenlos: GitHub Pages, Cloudflare Workers und KV im Free Tier,
+keine kostenpflichtigen APIs. Das soll so bleiben.
+
+---
+
+## 8. Bekannte Bugs und Risiken (Analyse 05.12.2026)
+
+Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡 Kosmetik/Altlast
+
+### PWA
+
+- 🟠 Kassenbuch als Freitext: Rücknahmen suchen Buchungen über den Text,
+  Auswertungen müssen den Text parsen.
+- 🟠 Beim Umbenennen eines Spielers werden laufendes Spiel und Historie nicht
+  angepasst.
+- 🟠 `Math.max(0, …)` bei Salden (`state.js:207`, `805`, `823`) verwirft
+  Differenzen stillschweigend, negative Kassenstände sind unmöglich.
+
+- ✅ Behoben 05.12.2026: Session-Zustand nur im Arbeitsspeicher
+  (Doppelbelastung bei Spielausfall nach Reload, „Runde 0“), siehe §4.6.
+- ✅ Behoben 05.12.2026: `sync.download()` speichert die Revision erst nach
+  erfolgreichem Import (`SyncClient.markDownloaded`). „Alle Daten löschen“
+  vergisst die Revision (`SyncClient.forgetRevision`), ein anschließender
+  Upload bekommt deshalb 409 statt den Remote-Stand zu überschreiben.
+- ✅ Behoben 05.12.2026: Auch ein **Datei-Import** vergisst die Revision.
+  Ein Upload danach bekommt 409, statt den Remote-Stand zu überschreiben.
+  Bewusst überschreiben geht nach einem 409 über „Server überschreiben…“
+  (siehe §6).
+- ✅ Behoben 05.12.2026 (zweite Runde, alle mit Test in `tests/fixes.test.mjs`):
+  - Import, Zurücksetzen und „Remote laden“ sind während eines laufenden Spiels
+    bzw. einer belasteten Anwesenheit gesperrt (Export und Upload bleiben möglich).
+  - Der Service Worker cacht nur noch eigene GET-Anfragen, nie fremde Origins
+    wie den Sync-Worker. `mascot-mono.svg` und `wordmark.svg` sind im Precache.
+  - Die Spende in der Abrechnung wird so angezeigt, wie sie gebucht wird: erst
+    nach Tilgung der gesamten offenen Schuld. Eine bereits offene Schuld steht
+    als „+ X € bereits offen“ unter „Zu zahlen“ (`row.offeneSchuld`).
+  - Vollnamen: Die DB ist die einzige Quelle. Der alte localStorage-Schlüssel
+    `kegelbruder_vollnamen` wird beim Start einmalig in leere DB-Felder
+    übernommen und dann gelöscht.
+  - @Erwähnung im Archiv: Auswahl per Enter/Tab funktioniert, Umlaute werden
+    erkannt (`\S` statt `\w`).
+  - `resetAll` führt `applyMigrations` aus, das Regelbuch ist sofort wieder da.
+  - Beschädigte Datenbank: Der Startbildschirm bietet „Beschädigte Datei
+    sichern“ und „Lokale Daten verwerfen“ (Bestätigung durch Eintippen von
+    `LÖSCHEN`). Die Fehlermeldung wird escaped.
+  - In einer Anwesenheit neu angelegte Gäste (`gastFuerSessionAnlegen`,
+    `sessionNeueGäste`) werden bei „Zurück“, Abbruch und Spielausfall wieder
+    entfernt, sofern sie danach nichts mehr offen haben.
+  - Die Theme-Auswahl zeigt die gewählte Option sofort als aktiv.
+  - `vm.billingRows`/`billingGezahlt` entfernt (tot). `archivFehler` wird
+    nach Abrechnung bzw. Spielausfall als Meldung angezeigt.
+  - Veralteter Kommentar in `settings.js` korrigiert.
+- 🟠 Offen, braucht eine Regelentscheidung – Stechen:
+  - `getTiedPlayers` behandelt nur die erste Gleichstandsgruppe (`state.js`).
+  - Ein Sieg „über die wenigsten Pumpen“ wird in `resolveRanking` ignoriert.
+  - Pumpen, Neuner und Kranz aus dem Pumpen-Stechen werden verworfen.
+  - Die Archiv-Rangliste ignoriert das Stechen.
 
 ### Sync-Worker (`sync-worker/worker.js`)
 
@@ -397,8 +484,11 @@ sind damit kostenlos.
 - Lokal: `cd tests && npm ci && npx playwright install chromium && npm test`.
 - Playwright ist auf eine Version gepinnt (`tests/package.json`).
 
-Neue Fehlerbehebungen an Geld- oder Sync-Logik bekommen einen Test in
-`tests/app.test.mjs`.
+- `tests/fixes.test.mjs`: Regressionstests der zweiten Fehlerrunde (siehe §8).
+
+Neue Fehlerbehebungen bekommen einen Test in `tests/app.test.mjs` bzw.
+`tests/fixes.test.mjs`. Für Tests mit mehreren Seitenaufrufen im selben
+Speicher gibt es `env.newContext()` und `env.openIn(context, init, selector)`.
 
 ## 9. Arbeitsregeln für die Weiterentwicklung
 
