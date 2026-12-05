@@ -158,7 +158,11 @@ Bahngebühr optional. Wird archiviert.
 ### 4.6 Abbrechen / Zurück
 
 Session-Buchungen werden anhand ihres Textes (`lastIndexOf`) aus dem
-Kassenbuch entfernt und Schulden auf `preSessionSchulden` zurückgesetzt.
+Kassenbuch entfernt. Bei den Schulden wird nur die Änderung durch die
+Anwesenheit zurückgenommen (`sessionSchuldDelta`: Startgeld bzw. Strafe minus
+dort gezahlter Betrag, `_schuldenZuruecknehmen`). Zahlungen, die danach
+unabhängig in der Kasse gebucht wurden, bleiben dadurch erhalten. Bis
+05.12.2026 wurde stattdessen absolut auf `preSessionSchulden` zurückgesetzt.
 
 **Gewollt (Entscheidung des Projektinhabers, 05.12.2026):** Abbrechen, „Zurück“
 und Spielausfall nehmen auch die bei der Anwesenheit tatsächlich kassierten
@@ -211,7 +215,7 @@ mit der Gebührenlogik verknüpft. Inhalt:
   - localStorage enthält das Theme, die Sync-Einstellungen (inklusive Schlüssel
     im Klartext) und `kegelbruder_vollnamen`.
 - Service Worker (`sw.js`):
-  - `CACHE_NAME = "kegelbrueder-v13"`
+  - `CACHE_NAME = "kegelbrueder-v14"`
   - Cache-first mit Aktualisierung im Hintergrund
   - Ein Update wird erst über das Banner „Jetzt aktualisieren“ aktiv
     (`SKIP_WAITING`), damit ein laufendes Spiel nicht unterbrochen wird.

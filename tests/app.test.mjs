@@ -62,6 +62,42 @@ test("Spielsitzung überlebt Reload: keine Doppelbelastung", async () => {
   await context.close();
 });
 
+test("Zurücknehmen erhält spätere Zahlungen aus der Kasse", async () => {
+  const { page, errors, context } = await env.open();
+  const r = await page.evaluate(async () => {
+    const { createVm } = await import("./js/state.js");
+    const { DB } = await import("./js/db.js");
+    const out = {};
+    let vm = createVm();
+    vm.spielerHinzufügen("Anna", "Stamm", 20);
+    vm.spielerHinzufügen("Bert", "Stamm", 0);
+    const kasse0 = vm.kasse.Kassenstand;
+
+    // Anwesenheit (20 → 25), Reload, Zahlung 10 € in der Kasse (25 → 15), neues Spiel
+    vm.starteNeuesSpiel();
+    vm.berechneStartgebuehren({ Anna: true, Bert: true }, {});
+    vm = createVm();
+    vm.einzahlen(10, "Zahlung von Anna", "Anna");
+    vm = createVm();
+    vm.starteNeuesSpiel();
+    out.nachRuecknahme = DB.ladeMitglieder().Anna.offene_zahlung;
+    out.kasseDiff = vm.kasse.Kassenstand - kasse0;
+
+    // Dasselbe mitten im Spiel: Abbrechen erhält die Kassenzahlung ebenfalls
+    vm.berechneStartgebuehren({ Anna: true, Bert: true }, {});
+    vm.spielStarten(["Anna", "Bert"], []);
+    vm = createVm();
+    vm.einzahlen(3, "Zahlung von Anna", "Anna");
+    vm = createVm();
+    vm.spielAbbrechen();
+    out.nachAbbruch = DB.ladeMitglieder().Anna.offene_zahlung;
+    return out;
+  });
+  assert.deepEqual(r, { nachRuecknahme: 10, kasseDiff: 10, nachAbbruch: 7 });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("Sync: Revision erst nach erfolgreichem Import, Reset vergisst sie", async () => {
   const { page, errors, context } = await env.open();
   const r = await page.evaluate(async () => {
