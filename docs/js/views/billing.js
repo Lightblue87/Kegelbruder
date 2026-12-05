@@ -90,7 +90,7 @@ export function mountBilling(card, vm, ctx) {
         ${
           row.pumpenAnzahl > 0 || row.fremdeNeuner > 0 || row.fremdeKraenze > 0
             ? `<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-                ${row.pumpenAnzahl > 0 ? pill(`${row.pumpenAnzahl} Pump · ${money(row.pumpenBetrag)}`, "danger") : ""}
+                ${row.pumpenAnzahl > 0 ? pill(`${row.pumpenAnzahl} Pumpen · ${money(row.pumpenBetrag)}`, "pumpe") : ""}
                 ${row.fremdeNeuner > 0 ? pill(`${row.fremdeNeuner}× 9er anderer · ${money(row.fremdeNeunerBetrag)}`, "primary") : ""}
                 ${row.fremdeKraenze > 0 ? pill(`${row.fremdeKraenze}× Kranz anderer · ${money(row.fremdeKraenzeBetrag)}`, "success") : ""}
               </div>`

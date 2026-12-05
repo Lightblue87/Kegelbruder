@@ -442,6 +442,29 @@ Speicher gibt es `env.newContext()` und `env.openIn(context, init, selector)`.
     - `prefers-reduced-motion`: Bewegungen aus, Überblendungen bleiben.
     - Keine mitlaufende Unschärfe (`backdrop-filter`) in Scroll-Bereichen,
       sonst Unschärfe höchstens 20px.
+11. **Spieltabelle** (`views/gameSession.js`, 05.12.2026). Hauptgerät ist das iPad,
+    das iPhone ist Notlösung:
+    - Rot (`--kb-danger`) nur für Gefahr und Fehler. Pumpen haben die eigene
+      Farbe `--kb-pumpe` (Violett), ausdrücklich kein Grau.
+    - Unter dem Namen steht keine offene Schuld mehr, sondern der Abstand zur
+      Spitze („+N vorn“ bzw. „−N zur Spitze“, aus `spielstandHinweise()`).
+      Gleichstände sind kein Text, sondern Markierungen am Wert selbst:
+      goldener Ring um die Summe bei Punktgleichstand (Stechen nach §5),
+      violett gefüllt am Pumpenwert für allein die meisten Pumpen, violetter
+      Ring bei Pumpen-Gleichstand. Eine Legende unter der Tabelle erklärt die
+      Zeichen. Die Krone gibt es nur bei alleiniger Führung.
+    - Schalter „Hinweise“ in der Kopfzeile blendet Abstand, Markierungen und
+      Legende aus (`DB.getSettings().spielHinweise`, gerätebezogen, Standard an).
+      Die Krone bleibt immer sichtbar.
+    - „€ Abrechnung“ ist erst hervorgehoben, wenn alle vier Runden bei allen
+      Spielern eingetragen sind (`alleRundenGespielt`). Vorher bleibt
+      Abrechnen möglich, mit Rückfrage „Spiel vorzeitig abrechnen?“. Hinweis:
+      Eine echte Runde mit 0 Punkten gilt dabei als leer.
+    - Die Tabelle liegt auf einer deckenden Karte. Bis 760 px Breite scrollt
+      sie in beide Richtungen selbst (begrenzte Höhe, damit die Kopfzeile oben
+      kleben bleibt), die Namensspalte bleibt stehen, und ein Verlauf am
+      rechten Rand zeigt weitere Spalten an (`.more-right`). `renderGameDetail`
+      rettet `scrollLeft`/`scrollTop` über das Neuzeichnen.
 
 ## 10. Offene Grundsatzfragen
 

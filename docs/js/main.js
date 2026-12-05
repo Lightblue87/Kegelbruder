@@ -1,7 +1,7 @@
 import { createVm } from "./state.js";
 import { DB } from "./db.js";
 import { renderSidebar, bindSidebar } from "./views/sidebar.js";
-import { renderReadyScreen, bindReadyScreen, renderGameSession, bindGameSession } from "./views/gameSession.js";
+import { renderReadyScreen, bindReadyScreen, renderGameSession, bindGameSession, alleRundenGespielt } from "./views/gameSession.js";
 import { mountCashManagement } from "./views/cashManagement.js";
 import { mountPlayerManagement } from "./views/playerManagement.js";
 import { mountArchive } from "./views/archive.js";
@@ -63,7 +63,16 @@ function mountDetail() {
 }
 
 function renderGameDetail() {
+  // Scroll-Position der Tabelle (iPhone) über das Neuzeichnen retten,
+  // sonst springt sie nach jeder Eingabe zurück an den Anfang.
+  const alt = detailEl.querySelector(".game-table-scroll");
+  const { scrollLeft = 0, scrollTop = 0 } = alt || {};
   detailEl.innerHTML = renderGameSession(vm);
+  const scroller = detailEl.querySelector(".game-table-scroll");
+  if (scroller) {
+    scroller.scrollLeft = scrollLeft;
+    scroller.scrollTop = scrollTop;
+  }
   bindGameSession(detailEl, vm, {
     rerender: () => {
       renderGameDetail();
@@ -176,9 +185,26 @@ const actions = {
       }
       return;
     }
-    const sheet = vm.abrechnungStarten();
-    if (sheet) openSheet(sheet);
-    fullRender();
+    const starten = () => {
+      const sheet = vm.abrechnungStarten();
+      if (sheet) openSheet(sheet);
+      fullRender();
+    };
+    if (alleRundenGespielt(vm.players)) {
+      starten();
+      return;
+    }
+    // Frühzeitig abrechnen bleibt möglich, aber nicht aus Versehen.
+    const leer = vm.players.reduce((n, p) => n + p.punkte.filter((v) => !(v > 0)).length, 0);
+    vm.alert = {
+      title: "Spiel vorzeitig abrechnen?",
+      message: `Es ${leer === 1 ? "ist noch 1 Rundenfeld" : `sind noch ${leer} Rundenfelder`} leer.`,
+      buttons: [
+        { label: "Jetzt abrechnen", onClick: starten },
+        { label: "Weiter spielen", role: "cancel" },
+      ],
+    };
+    alertHostRender(vm.alert);
   },
   confirmAbbrechen() {
     vm.alert = {
