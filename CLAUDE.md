@@ -159,7 +159,20 @@ Bahngebühr optional. Wird archiviert.
 
 Session-Buchungen werden anhand ihres Textes (`lastIndexOf`) aus dem
 Kassenbuch entfernt und Schulden auf `preSessionSchulden` zurückgesetzt.
-Dieser Zustand lebt nur im Arbeitsspeicher (siehe Bugs §8).
+
+**Gewollt (Entscheidung des Projektinhabers, 05.12.2026):** Abbrechen, „Zurück“
+und Spielausfall nehmen auch die bei der Anwesenheit tatsächlich kassierten
+Zahlungen wieder aus Kassenstand bzw. Kontostand heraus. Das ist kein Bug.
+
+Der Session-Zustand (`sessionTx`, `preSessionSchulden`, `tiebreakExtras`,
+`pumpRank`) wird seit dem 05.12.2026 als JSON unter dem Schlüssel `session` in
+`aktuelles_spiel_meta` gespeichert (`DB.speichereSession`,
+`_sessionSnapshot()` in `state.js`) und beim Laden wiederhergestellt, ebenso
+`runde`. Rücknahmen funktionieren dadurch auch nach einem Reload mitten im
+Spiel. Wurde eine Anwesenheit bereits belastet, aber nie ein Spiel gestartet
+(Reload oder Sheet während der Sortierung geschlossen), macht
+`starteNeuesSpiel()` diese Belastung zuerst rückgängig, statt doppelt zu
+belasten.
 
 ### 4.7 Kasse
 
@@ -198,7 +211,7 @@ mit der Gebührenlogik verknüpft. Inhalt:
   - localStorage enthält das Theme, die Sync-Einstellungen (inklusive Schlüssel
     im Klartext) und `kegelbruder_vollnamen`.
 - Service Worker (`sw.js`):
-  - `CACHE_NAME = "kegelbrueder-v10"`
+  - `CACHE_NAME = "kegelbrueder-v11"`
   - Cache-first mit Aktualisierung im Hintergrund
   - Ein Update wird erst über das Banner „Jetzt aktualisieren“ aktiv
     (`SKIP_WAITING`), damit ein laufendes Spiel nicht unterbrochen wird.
@@ -292,18 +305,17 @@ Priorität: 🔴 Datenverlust / falsches Geld · 🟠 falsches Verhalten · 🟡
 - 🟠 `Math.max(0, …)` bei Salden (`state.js:207`, `805`, `823`) verwirft
   Differenzen stillschweigend, negative Kassenstände sind unmöglich.
 
-- 🔴 Der Session-Zustand (`sessionTx`, `preSessionSchulden`, `tiebreakExtras`,
-  `pumpRank`) liegt nur im Arbeitsspeicher (`state.js:86-87`). Nach einem
-  Reload mitten im Spiel nimmt „Abbrechen“ nichts mehr zurück, und ein
-  Spielausfall belastet das Startgeld **doppelt**. `runde` wird nicht geladen
-  (`state.js:116-122`).
-- 🔴 Abbrechen und Spielausfall nehmen auch tatsächlich kassiertes Bargeld
-  zurück; es verschwindet dann aus den Büchern (`state.js:475-484`, `523-532`).
-- 🔴 `sync.download()` speichert `lastRevision` **vor** dem Import
-  (`sync.js:129`). Schlägt der Import fehl, kann der nächste Upload den
-  Remote-Stand überschreiben. Datei-Import und Zurücksetzen setzen
-  `lastRevision` nicht zurück. Sync und Import sind auch während eines
-  laufenden Spiels möglich.
+- ✅ Behoben 05.12.2026: Session-Zustand nur im Arbeitsspeicher
+  (Doppelbelastung bei Spielausfall nach Reload, „Runde 0“), siehe §4.6.
+- ✅ Behoben 05.12.2026: `sync.download()` speichert die Revision erst nach
+  erfolgreichem Import (`SyncClient.markDownloaded`). „Alle Daten löschen“
+  vergisst die Revision (`SyncClient.forgetRevision`), ein anschließender
+  Upload bekommt deshalb 409 statt den Remote-Stand zu überschreiben.
+- 🟠 Offen: Nach einem **Datei-Import** bleibt die alte Revision stehen; ein
+  Upload überschreibt dann den Remote-Stand ohne 409. Wurde bewusst nicht
+  geändert, weil Import + Upload auch ein gewollter Weg sein kann, einen
+  Stand zu verteilen (es gibt keinen „trotzdem hochladen“-Button). Sync und
+  Import sind außerdem auch während eines laufenden Spiels möglich.
 - 🟠 Der Service Worker cacht jeden GET-Request, auch fremde Origins
   (`sw.js:63-79`). Damit landen auch Sync-Antworten samt DB im Cache, und
   „Status prüfen“ kann eine veraltete Revision anzeigen.

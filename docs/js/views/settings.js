@@ -257,6 +257,7 @@ export function mountSettings(el, vm, ctx) {
     try {
       const { bytes, remote } = await SyncClient.download();
       await DB.importDb(bytes);
+      SyncClient.markDownloaded(remote.revision);
       vm.laden();
       ladenLocal();
       ctx.refreshSidebar();
@@ -361,6 +362,7 @@ export function mountSettings(el, vm, ctx) {
             role: "destructive",
             onClick: () => {
               DB.resetAll();
+              SyncClient.forgetRevision();
               vm.laden();
               ladenLocal();
               ctx.refreshSidebar();

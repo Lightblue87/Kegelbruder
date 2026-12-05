@@ -119,6 +119,16 @@ class Store {
     const order = spiel.spieler_reihenfolge || Object.keys(spiel.players).sort();
     this.players = order.filter((n) => spiel.players[n]).map((n) => playerFromData(n, spiel.players[n]));
     this.gameRunning = Object.keys(spiel.players).length > 0;
+    this.runde = this.gameRunning ? spiel.runde || 1 : 0;
+
+    // Session bookkeeping lives in the DB (not just in RAM) so that "Spiel
+    // abbrechen", "Zurück" and "Spielausfall" still roll back correctly after a
+    // reload in the middle of a game.
+    const session = spiel.session || {};
+    this.sessionTx = Array.isArray(session.sessionTx) ? session.sessionTx : [];
+    this.preSessionSchulden = session.preSessionSchulden || {};
+    this.tiebreakExtras = session.tiebreakExtras || {};
+    this.pumpRank = session.pumpRank || {};
   }
 
   // ---------------------------------------------------------------- New game flow
@@ -127,6 +137,10 @@ class Store {
   starteNeuesSpiel() {
     if (this.gameRunning) return false;
     this.laden();
+    // An attendance that was charged but never turned into a running game (reload
+    // or sheet closed during player sorting) must be undone first — otherwise the
+    // new attendance would charge Startgeld/Strafe a second time.
+    if (Object.keys(this.preSessionSchulden).length > 0) this.rollbackStartgebuehren();
     if (Object.keys(this.mitglieder).length === 0) {
       this.alert = {
         title: "Keine Spieler",
@@ -196,6 +210,7 @@ class Store {
     DB.speichereMitglieder(aktuelleMitglieder);
     DB.speichereKasse(this.kasse);
     this.mitglieder = aktuelleMitglieder;
+    this._speichereSession();
   }
 
   rollbackStartgebuehren() {
@@ -226,6 +241,7 @@ class Store {
     this.preSessionSchulden = {};
     this.pendingAttendees = [];
     this.pendingGäste = [];
+    this._speichereSession();
   }
 
   spielStarten(orderedNames, gäste) {
@@ -733,6 +749,7 @@ class Store {
     extra.kranz += kranz;
     extra.punkte += punkte;
     this.tiebreakExtras[name] = extra;
+    this._speichereAktuellesSpiel();
   }
 
   brauchtPumpenstechen() {
@@ -754,6 +771,7 @@ class Store {
   setPumpRank(ordered) {
     this.pumpRank = {};
     ordered.forEach((name, i) => (this.pumpRank[name] = i));
+    this._speichereAktuellesSpiel();
   }
 
   // ---------------------------------------------------------------- Settings
@@ -773,7 +791,27 @@ class Store {
       runde: this.runde,
       abgerechnet: this.abgerechnet,
       spieler_reihenfolge: uniqueNames(this.players.map((p) => p.name)),
+      session: this._sessionSnapshot(),
     });
+  }
+
+  _sessionSnapshot() {
+    const leer =
+      this.sessionTx.length === 0 &&
+      Object.keys(this.preSessionSchulden).length === 0 &&
+      Object.keys(this.tiebreakExtras).length === 0 &&
+      Object.keys(this.pumpRank).length === 0;
+    if (leer) return null;
+    return {
+      sessionTx: this.sessionTx,
+      preSessionSchulden: this.preSessionSchulden,
+      tiebreakExtras: this.tiebreakExtras,
+      pumpRank: this.pumpRank,
+    };
+  }
+
+  _speichereSession() {
+    DB.speichereSession(this._sessionSnapshot());
   }
 
   _aktuelleMitgliederAusState() {

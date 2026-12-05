@@ -126,11 +126,28 @@ export const SyncClient = {
     const remote = await request(settings, `/sync/${encodeURIComponent(settings.clubId)}?includeDb=1`);
     if (!remote.dbBase64) throw new Error("Remote enthält keine Datenbank.");
     const bytes = base64ToBytes(remote.dbBase64);
+    // Deliberately NOT storing remote.revision here: the caller must first import
+    // the bytes successfully and then call markDownloaded(). Otherwise a failed
+    // import would leave this device claiming to be on the remote revision, and
+    // the next upload would overwrite the remote with stale local data (no 409).
+    return { bytes, remote };
+  },
+
+  /** Call only after the downloaded snapshot was imported successfully. */
+  markDownloaded(revision) {
     this.saveSettings({
-      lastRevision: remote.revision,
+      lastRevision: revision,
       lastSyncAt: new Date().toISOString(),
     });
-    return { bytes, remote };
+  },
+
+  /**
+   * The local DB no longer descends from any remote revision (e.g. after
+   * "Alle Daten löschen"). The next upload then gets a 409 instead of silently
+   * replacing the remote snapshot.
+   */
+  forgetRevision() {
+    this.saveSettings({ lastRevision: null });
   },
 
   async upload(dbBytes) {

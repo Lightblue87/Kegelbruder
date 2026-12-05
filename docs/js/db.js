@@ -485,12 +485,32 @@ export const DB = {
     } catch {
       reihenfolge = null;
     }
+    let session = null;
+    try {
+      session = meta.session ? JSON.parse(meta.session) : null;
+    } catch {
+      session = null;
+    }
     return {
       players,
       runde: parseInt(meta.runde || "0", 10) || 0,
       abgerechnet: meta.abgerechnet === "true",
       spieler_reihenfolge: reihenfolge,
+      session,
     };
+  },
+  /**
+   * PWA-only: persists the in-progress session bookkeeping (charges/payments made
+   * at attendance, tiebreak results) so a reload mid-game can still roll back or
+   * settle correctly. Stored as an extra key in aktuelles_spiel_meta; null removes it.
+   */
+  speichereSession(session) {
+    if (session) {
+      run("INSERT OR REPLACE INTO aktuelles_spiel_meta (schluessel, wert) VALUES ('session', ?)", [JSON.stringify(session)]);
+    } else {
+      run("DELETE FROM aktuelles_spiel_meta WHERE schluessel = 'session'");
+    }
+    persist();
   },
   speichereAktuellesSpiel(spiel) {
     withTransaction(() => {
@@ -511,6 +531,9 @@ export const DB = {
       run("INSERT INTO aktuelles_spiel_meta (schluessel, wert) VALUES ('runde', ?)", [String(spiel.runde)]);
       run("INSERT INTO aktuelles_spiel_meta (schluessel, wert) VALUES ('abgerechnet', ?)", [spiel.abgerechnet ? "true" : "false"]);
       run("INSERT INTO aktuelles_spiel_meta (schluessel, wert) VALUES ('spieler_reihenfolge', ?)", [JSON.stringify(order)]);
+      if (spiel.session) {
+        run("INSERT INTO aktuelles_spiel_meta (schluessel, wert) VALUES ('session', ?)", [JSON.stringify(spiel.session)]);
+      }
     });
     persist();
   },
