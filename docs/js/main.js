@@ -208,10 +208,16 @@ function applyTheme(theme) {
 
 // ---------------------------------------------------------------- Mobile sidebar drawer
 
-function closeMobileSidebar() {
-  sidebarEl.classList.remove("open");
+const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+function setMobileSidebar(open) {
+  sidebarEl.classList.toggle("open", open);
+  sidebarBackdrop.classList.toggle("open", open);
 }
-sidebarToggle.addEventListener("click", () => sidebarEl.classList.toggle("open"));
+function closeMobileSidebar() {
+  setMobileSidebar(false);
+}
+sidebarToggle.addEventListener("click", () => setMobileSidebar(!sidebarEl.classList.contains("open")));
+sidebarBackdrop.addEventListener("click", closeMobileSidebar);
 
 // ---------------------------------------------------------------- Full render cycle
 

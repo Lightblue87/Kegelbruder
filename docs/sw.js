@@ -1,6 +1,6 @@
 // Kegel Brüder PWA — offline cache. Bump CACHE_NAME on any deploy that
 // changes a cached file so clients pick up the new version.
-const CACHE_NAME = "kegelbrueder-v15";
+const CACHE_NAME = "kegelbrueder-v16";
 
 const PRECACHE_URLS = [
   "./",
