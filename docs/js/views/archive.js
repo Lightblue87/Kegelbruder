@@ -302,7 +302,9 @@ export function mountArchive(el, vm, ctx) {
         const act = dropdown.querySelector(".mention-item.active") || items[0];
         if (act) {
           e.preventDefault();
-          act.click();
+          // Die Auswahl hängt an "mousedown" (damit das Textfeld den Fokus behält);
+          // click() würde diesen Listener nie auslösen.
+          act.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
         }
       } else if (e.key === "Escape") {
         hideDropdown(dropdown);
@@ -317,7 +319,7 @@ export function mountArchive(el, vm, ctx) {
   function getMentionPartial(ta) {
     const pos = ta.selectionStart;
     const before = ta.value.slice(0, pos);
-    const match = before.match(/@(\w*)$/);
+    const match = before.match(/@(\S*)$/); // \S statt \w: auch Umlaute
     return match ? match[1] : null;
   }
 
@@ -325,7 +327,7 @@ export function mountArchive(el, vm, ctx) {
     const pos = ta.selectionStart;
     const before = ta.value.slice(0, pos);
     const after = ta.value.slice(pos);
-    const replaced = before.replace(/@\w*$/, `@${name} `);
+    const replaced = before.replace(/@\S*$/, `@${name} `);
     ta.value = replaced + after;
     const newPos = replaced.length;
     ta.setSelectionRange(newPos, newPos);

@@ -1,7 +1,5 @@
-// SettingsView — port of SettingsView.swift.
-// The iCloud folder picker is replaced by manual JSON export/import since the
-// PWA has no shared backend — the 3-4 club devices exchange a snapshot file
-// instead. Erscheinungsbild / Gebühren / Strafen & Boni are 1:1.
+// SettingsView — Erscheinungsbild, Gebühren, Export/Import der kegelbruder.db,
+// Zurücksetzen und der manuelle Snapshot-Sync über den Cloudflare-Worker.
 import { escapeHtml, parseDecimal } from "../format.js";
 import { bindNumField } from "../numpad.js";
 import { DB } from "../db.js";
@@ -29,7 +27,15 @@ export function mountSettings(el, vm, ctx) {
   let syncMsg409 = false;
   let remote409 = null; // remote metadata from the last 409 response
   let syncBusy = false;
-  const theme = DB.getSettings().theme || "system";
+  let theme = DB.getSettings().theme || "system";
+
+  // Laden/Import/Zurücksetzen ersetzen die komplette Datenbank. Mitten in einem
+  // Spiel (oder einer belasteten, noch nicht gestarteten Anwesenheit) würde das
+  // den Spielstand und die Rücknahme-Informationen überschreiben.
+  const SPERR_TEXT = "Während eines laufenden Spiels gesperrt – erst abrechnen oder abbrechen.";
+  function spielLaeuft() {
+    return vm.gameRunning || Object.keys(vm.preSessionSchulden || {}).length > 0;
+  }
   let syncSettings = SyncClient.getSettings();
 
   function render() {
@@ -92,7 +98,7 @@ export function mountSettings(el, vm, ctx) {
                 <div style="font-size:12px;color:var(--kb-text-secondary)">Lädt eine kegelbruder.db (z.B. von der iOS-App) — überschreibt alle lokalen Daten auf diesem Gerät</div>
               </div>
               <div class="trailing">
-                <button class="kb-btn" data-act="import">⬆ Import</button>
+                <button class="kb-btn" data-act="import" ${spielLaeuft() ? "disabled" : ""}>⬆ Import</button>
                 <input type="file" id="import-file" accept=".db,application/x-sqlite3,application/octet-stream" style="display:none" />
               </div>
             </div>
@@ -100,8 +106,9 @@ export function mountSettings(el, vm, ctx) {
             <div class="kb-row-divider"></div>
             <div class="kb-row">
               <div class="leading"><div style="font-weight:600;color:var(--kb-danger)">Alle Daten zurücksetzen</div></div>
-              <div class="trailing"><button class="kb-btn tint-danger" data-act="reset">Zurücksetzen</button></div>
+              <div class="trailing"><button class="kb-btn tint-danger" data-act="reset" ${spielLaeuft() ? "disabled" : ""}>Zurücksetzen</button></div>
             </div>
+            ${spielLaeuft() ? `<div class="kb-row-divider"></div><div style="padding:10px 16px;font-size:13px;color:var(--kb-warning, var(--kb-text-secondary))">Import und Zurücksetzen: ${SPERR_TEXT}</div>` : ""}
           </div>
         </div>
 
@@ -121,12 +128,12 @@ export function mountSettings(el, vm, ctx) {
             <div class="kb-row-divider"></div>
             <div style="padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
               <button class="kb-btn" data-sync-act="status" ${syncBusy ? "disabled" : ""}>Status prüfen</button>
-              <button class="kb-btn" data-sync-act="download" ${syncBusy ? "disabled" : ""}>Remote laden</button>
+              <button class="kb-btn" data-sync-act="download" ${syncBusy || spielLaeuft() ? "disabled" : ""} ${spielLaeuft() ? `title="${SPERR_TEXT}"` : ""}>Remote laden</button>
               <button class="kb-btn prominent" data-sync-act="upload" ${syncBusy ? "disabled" : ""}>Dieses Gerät hochladen</button>
             </div>
             ${syncMsg ? `<div class="kb-row-divider"></div><div style="padding:10px 16px;font-size:13px;line-height:1.6;color:${syncMsg.ok ? "var(--kb-success)" : "var(--kb-danger)"};display:flex;align-items:center;gap:12px;flex-wrap:wrap">
               <span>${syncMsg.lines.map((l) => escapeHtml(l)).join("<br>")}</span>
-              ${syncMsg409 ? `<button class="kb-btn" data-sync-act="download" style="flex-shrink:0">Jetzt laden</button>
+              ${syncMsg409 ? `<button class="kb-btn" data-sync-act="download" style="flex-shrink:0" ${spielLaeuft() ? "disabled" : ""}>Jetzt laden</button>
               <button class="kb-btn tint-danger" data-sync-act="force-upload" style="flex-shrink:0">Server überschreiben…</button>` : ""}
             </div>` : ""}
             <div class="kb-row-divider"></div>
@@ -199,6 +206,10 @@ export function mountSettings(el, vm, ctx) {
   }
 
   async function runSyncAction(action) {
+    if (action === "download" && spielLaeuft()) {
+      setSyncMessage(false, `Remote laden: ${SPERR_TEXT}`);
+      return;
+    }
     if (action === "force-upload") {
       // Only opens the confirmation; keeps the 409 message visible if cancelled.
       confirmForceUpload();
@@ -350,8 +361,9 @@ export function mountSettings(el, vm, ctx) {
       .querySelectorAll("button")
       .forEach((b) => {
         b.addEventListener("click", () => {
-          DB.saveSettings({ theme: b.dataset.val });
-          ctx.applyTheme(b.dataset.val);
+          theme = b.dataset.val;
+          DB.saveSettings({ theme });
+          ctx.applyTheme(theme);
           render();
         });
       });
@@ -394,7 +406,10 @@ export function mountSettings(el, vm, ctx) {
     });
 
     const fileInput = el.querySelector("#import-file");
-    el.querySelector("[data-act='import']").addEventListener("click", () => fileInput.click());
+    el.querySelector("[data-act='import']").addEventListener("click", () => {
+      if (spielLaeuft()) return;
+      fileInput.click();
+    });
     fileInput.addEventListener("change", () => {
       const file = fileInput.files[0];
       if (!file) return;
@@ -419,6 +434,7 @@ export function mountSettings(el, vm, ctx) {
     });
 
     el.querySelector("[data-act='reset']").addEventListener("click", () => {
+      if (spielLaeuft()) return;
       vm.alert = {
         title: "Alle Daten löschen?",
         message: "Mitglieder, Kassenstand und Archiv werden unwiderruflich gelöscht.",

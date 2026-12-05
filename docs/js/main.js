@@ -13,6 +13,7 @@ import { mountBilling } from "./views/billing.js";
 import { mountTiebreak } from "./views/tiebreak.js";
 import { mountPumpenTiebreak } from "./views/pumpenTiebreak.js";
 import { alertHostRender } from "./components.js";
+import { escapeHtml } from "./format.js";
 
 const sidebarEl = document.getElementById("sidebar");
 const detailEl = document.getElementById("detail");
@@ -81,12 +82,25 @@ function openSheet(name) {
     close: () => closeSheet(),
     openSheet: (n) => openSheet(n),
     rerenderApp: () => fullRender(),
+    zeigeArchivFehler: () => zeigeArchivFehler(),
   };
   if (name === "attendance") mountAttendance(card, vm, sheetCtx);
   else if (name === "playerSort") mountPlayerSort(card, vm, sheetCtx);
   else if (name === "billing") mountBilling(card, vm, sheetCtx);
   else if (name === "tiebreak") mountTiebreak(card, vm, sheetCtx);
   else if (name === "pumpenStechen") mountPumpenTiebreak(card, vm, sheetCtx);
+}
+
+/** Zeigt einen Archivierungsfehler an, statt ihn stillschweigend zu verschlucken. */
+function zeigeArchivFehler() {
+  if (!vm.archivFehler) return;
+  const message = vm.archivFehler;
+  vm.archivFehler = null;
+  alertHostRender({
+    title: "Archivierung fehlgeschlagen",
+    message: message + " Kasse und Schulden wurden trotzdem gebucht.",
+    buttons: [{ label: "OK", role: "cancel" }],
+  });
 }
 
 function closeSheet() {
@@ -124,15 +138,15 @@ const actions = {
           buttons: [
             {
               label: "Nur Startgebühr",
-              onClick: () => { vm.spielausfallAbschließen("nurStartgebuehr", mitBahngebuehr); fullRender(); },
+              onClick: () => { vm.spielausfallAbschließen("nurStartgebuehr", mitBahngebuehr); fullRender(); zeigeArchivFehler(); },
             },
             {
               label: "Startgebühr + Strafe",
-              onClick: () => { vm.spielausfallAbschließen("startgebuehrUndStrafe", mitBahngebuehr); fullRender(); },
+              onClick: () => { vm.spielausfallAbschließen("startgebuehrUndStrafe", mitBahngebuehr); fullRender(); zeigeArchivFehler(); },
             },
             {
               label: "Ohne Kosten archivieren",
-              onClick: () => { vm.spielausfallAbschließen("ohneKosten", mitBahngebuehr); fullRender(); },
+              onClick: () => { vm.spielausfallAbschließen("ohneKosten", mitBahngebuehr); fullRender(); zeigeArchivFehler(); },
             },
             {
               label: "Spiel verwerfen",
@@ -216,14 +230,65 @@ async function boot() {
     fullRender();
   } catch (e) {
     console.error("Start fehlgeschlagen:", e);
-    detailEl.innerHTML = `
-      <div class="u-empty" style="height:100%">
-        <div class="ico">⚠️</div>
-        <div style="font-size:18px;font-weight:600">App konnte nicht gestartet werden</div>
-        <div style="max-width:360px">${e?.message || e}</div>
-      </div>
-    `;
+    renderStartFehler(e);
   }
+}
+
+function renderStartFehler(e) {
+  const defekt = e?.code === "DB_DEFEKT";
+  detailEl.innerHTML = `
+    <div class="u-empty" style="height:100%">
+      <div class="ico">⚠️</div>
+      <div style="font-size:18px;font-weight:600">App konnte nicht gestartet werden</div>
+      <div style="max-width:360px">${escapeHtml(e?.message || String(e))}</div>
+      ${
+        defekt
+          ? `<div style="max-width:360px;font-size:13px">
+               Sichere zuerst die beschädigte Datei. Danach kannst du die lokalen Daten verwerfen
+               und einen Stand per Import oder „Remote laden“ wiederherstellen.
+             </div>
+             <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+               <button class="kb-btn" data-start-act="sichern">⬇ Beschädigte Datei sichern</button>
+               <button class="kb-btn tint-danger" data-start-act="verwerfen">Lokale Daten verwerfen</button>
+             </div>`
+          : ""
+      }
+    </div>
+  `;
+  if (!defekt) return;
+
+  detailEl.querySelector("[data-start-act='sichern']").addEventListener("click", async () => {
+    const bytes = await DB.ladeRohdaten();
+    if (!bytes) return;
+    const blob = new Blob([bytes], { type: "application/x-sqlite3" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kegelbruder-beschaedigt-${new Date().toISOString().slice(0, 10)}.db`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  detailEl.querySelector("[data-start-act='verwerfen']").addEventListener("click", () => {
+    alertHostRender({
+      title: "Lokale Daten verwerfen?",
+      message:
+        "Die beschädigte Datenbank auf diesem Gerät wird gelöscht und die App startet leer. " +
+        "Danach kannst du eine Sicherung importieren oder den Stand vom Server laden.",
+      confirmText: "LÖSCHEN",
+      buttons: [
+        { label: "Abbrechen", role: "cancel" },
+        {
+          label: "Verwerfen und neu starten",
+          role: "destructive",
+          onClick: async () => {
+            await DB.verwerfeLokaleDaten();
+            location.reload();
+          },
+        },
+      ],
+    });
+  });
 }
 boot();
 

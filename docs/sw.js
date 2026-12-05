@@ -1,6 +1,6 @@
 // Kegel Brüder PWA — offline cache. Bump CACHE_NAME on any deploy that
 // changes a cached file so clients pick up the new version.
-const CACHE_NAME = "kegelbrueder-v14";
+const CACHE_NAME = "kegelbrueder-v15";
 
 const PRECACHE_URLS = [
   "./",
@@ -36,6 +36,8 @@ const PRECACHE_URLS = [
   "./icons/icon-maskable-192.png",
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
+  "./icons/mascot-mono.svg",
+  "./icons/wordmark.svg",
 ];
 
 self.addEventListener("install", (event) => {
@@ -61,7 +63,10 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  // Nur eigene GET-Anfragen cachen. Fremde Origins (z. B. der Sync-Worker mit
+  // der kompletten Datenbank) gehen immer direkt ans Netz und landen nie im Cache.
   if (event.request.method !== "GET") return;
+  if (new URL(event.request.url).origin !== self.location.origin) return;
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
