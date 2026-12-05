@@ -376,6 +376,26 @@ Nur relevant, falls einer dieser Clients jemals wieder benutzt werden soll:
 
 ---
 
+## 8a. Automatische Prüfung (CI)
+
+GitHub Actions (`.github/workflows/pwa-tests.yml`) läuft bei jedem Pull Request
+und bei jedem Push auf `main`. Das Repository ist öffentlich, die Actions-Minuten
+sind damit kostenlos.
+
+- `tests/syntax.test.mjs`: `node --check` für alle JS-Dateien in `docs/`
+  (ohne `vendor/`) und `sync-worker/worker.js`. Außerdem wird geprüft, dass
+  jede Datei aus `PRECACHE_URLS` in `sw.js` existiert.
+- `tests/app.test.mjs`: Browser-Regressionstests mit Playwright und Chromium
+  gegen einen lokalen statischen Server für `docs/`. Service Worker sind
+  blockiert, jeder Test läuft in einem frischen Kontext. Geprüft werden:
+  App-Start ohne Fehler, Session nach Reload (keine Doppelbelastung),
+  Sync-Revision, Datei-Import, Überschreiben-Dialog.
+- Lokal: `cd tests && npm ci && npx playwright install chromium && npm test`.
+- Playwright ist auf eine Version gepinnt (`tests/package.json`).
+
+Neue Fehlerbehebungen an Geld- oder Sync-Logik bekommen einen Test in
+`tests/app.test.mjs`.
+
 ## 9. Arbeitsregeln für die Weiterentwicklung
 
 1. **Nur die PWA wird weiterentwickelt** (`docs/`, plus `sync-worker/`).
