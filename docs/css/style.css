@@ -22,7 +22,7 @@
   --kb-brass-600: #a6781f;
 
   /* Wertungs-Kategorien */
-  --kb-pumpe: #e5484d;
+  --kb-pumpe: #7c4ddb;
   --kb-neuner: #4285f4;
   --kb-kranz: #2e9e5b;
   --kb-gast: #f5a524;
@@ -66,7 +66,7 @@ html[data-theme="dark"] {
   --kb-brass-500: #d8a93e;
   --kb-brass-600: #c7922a;
 
-  --kb-pumpe: #ff6168;
+  --kb-pumpe: #a98bfa;
   --kb-neuner: #4f93ff;
   --kb-kranz: #3ab26a;
   --kb-gast: #f7b545;
@@ -108,7 +108,7 @@ html[data-theme="dark"] {
     --kb-brass-500: #d8a93e;
     --kb-brass-600: #c7922a;
 
-    --kb-pumpe: #ff6168;
+    --kb-pumpe: #a98bfa;
     --kb-neuner: #4f93ff;
     --kb-kranz: #3ab26a;
     --kb-gast: #f7b545;
@@ -327,6 +327,7 @@ html[data-theme="dark"] .kb-btn { border-color: rgba(255,255,255,0.12); }
 .kb-pill.success { color: var(--kb-success); background: var(--kb-success-bg); }
 .kb-pill.danger  { color: var(--kb-danger); background: var(--kb-danger-bg); }
 .kb-pill.guest   { color: var(--kb-gast); background: var(--kb-warning-bg); }
+.kb-pill.pumpe   { color: var(--kb-pumpe); background: color-mix(in srgb, var(--kb-pumpe) 14%, transparent); }
 .kb-pill.gold    { color: var(--kb-brass-600); background: color-mix(in srgb, var(--kb-brass-400) 18%, transparent); }
 .kb-pill.neutral { color: var(--kb-text-secondary); background: var(--kb-fill-tertiary); }
 
@@ -537,7 +538,9 @@ select.kb-select {
   display: flex; align-items: center; justify-content: center;
   font-size: 48px;
   box-shadow: 0 12px 24px rgba(66,133,244,0.18);
+  overflow: hidden;
 }
+.kb-ready .icon-tile img { width: 100%; height: 100%; display: block; }
 .kb-ready h1 { font-size: 28px; font-weight: 700; margin: 0; letter-spacing: -0.3px; }
 .kb-ready p { font-size: 16px; color: var(--kb-text-secondary); max-width: 380px; margin: 0; }
 
@@ -552,11 +555,16 @@ select.kb-select {
 .game-header-bar h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -0.3px; }
 .game-header-bar .meta { font-size: 14px; color: var(--kb-text-secondary); margin-top: 2px; }
 
-.game-table-wrap { padding: 0 18px 24px; }
+.game-table-wrap { padding: 0 18px 24px; position: relative; }
+/* Zahlen stehen auf einer deckenden Karte, nicht auf dem bunten Hintergrund */
 .game-table {
   max-width: 960px;
   margin: 0 auto;
+  background: var(--kb-card-bg-solid);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px var(--kb-shadow);
 }
+.game-table .game-row:last-child { border-bottom: none; }
 .game-row {
   display: flex;
   align-items: center;
@@ -567,19 +575,25 @@ select.kb-select {
   font-size: 12px;
   font-weight: 700;
   color: var(--kb-text-secondary);
-  padding: 8px 0;
-  /* Deckend statt backdrop-filter: mitlaufende Unschärfe ruckelt in Safari beim Scrollen */
+  padding: 10px 0 8px;
+  /* Kartenfarbe statt backdrop-filter: mitlaufende Unschärfe ruckelt in Safari beim Scrollen */
   background: var(--kb-card-bg-solid);
+  border-radius: 14px 14px 0 0;
   position: sticky;
   top: 0;
   z-index: 2;
 }
 .game-row.winner { background: color-mix(in srgb, var(--kb-brass-400) 6%, transparent); }
-.col-name { flex: 1 1 auto; min-width: 100px; padding-left: 4px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.col-name { flex: 1 1 auto; min-width: 120px; padding-left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .col-name .pname { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
+.game-row.winner .pname, .game-row.winner .col-sum { color: var(--kb-brass-500); }
+.col-name .pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.col-name .pmeta .kb-pill { font-size: 11px; padding: 1px 7px; white-space: nowrap; }
+.col-name .pabstand { font-size: 12px; color: var(--kb-text-secondary); font-variant-numeric: tabular-nums; }
+.game-row.winner .pabstand { color: var(--kb-brass-600); font-weight: 600; }
 .col-cat { width: 88px; text-align: center; flex-shrink: 0; }
 .col-rd { width: 68px; text-align: center; flex-shrink: 0; }
-.col-sum { width: 72px; text-align: center; flex-shrink: 0; font-size: 17px; font-weight: 700; }
+.col-sum { width: 76px; text-align: center; flex-shrink: 0; font-size: 17px; font-weight: 700; padding-right: 4px; }
 
 .counter-cell { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .counter-cell button {
@@ -599,6 +613,7 @@ select.kb-select {
   border: none;
   transition: transform 120ms var(--ease-out), background-color 120ms ease;
 }
+.score-cell:empty::after { content: "+"; color: var(--kb-text-tertiary); font-size: 18px; }
 .score-cell:active {
   transform: scale(0.94);
   background: color-mix(in srgb, var(--kb-fill-tertiary) 60%, var(--kb-text-tertiary));
@@ -779,6 +794,33 @@ select.kb-select {
 .u-empty .ico { font-size: 44px; }
 
 #sidebar-backdrop { display: none; }
+
+/* iPhone als Notlösung: Tabelle scrollt für sich, Namen bleiben stehen */
+@media (max-width: 760px) {
+  .game-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; }
+  .game-table { min-width: max-content; }
+  .game-row .col-name {
+    flex: 0 0 136px; width: 136px; min-width: 0;
+    padding-right: 8px;
+    position: sticky; left: 0; z-index: 1;
+    background: var(--kb-card-bg-solid);
+    box-shadow: 1px 0 0 var(--kb-row-divider);
+    align-self: stretch; justify-content: center;
+  }
+  .game-row.winner .col-name { background: color-mix(in srgb, var(--kb-brass-400) 6%, var(--kb-card-bg-solid)); }
+  .game-row.header .col-name { border-top-left-radius: 14px; }
+  .game-table-wrap::after {
+    content: "";
+    position: absolute; top: 0; bottom: 24px; right: 18px;
+    width: 28px;
+    border-radius: 0 14px 14px 0;
+    background: linear-gradient(to left, color-mix(in srgb, var(--kb-text) 14%, transparent), transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+  .game-table-wrap.more-right::after { opacity: 1; }
+}
 
 /* ---------- Responsive ---------- */
 
