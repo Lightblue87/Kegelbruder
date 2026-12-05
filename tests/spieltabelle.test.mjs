@@ -100,5 +100,16 @@ test("iPhone: Namen bleiben beim seitlichen Scrollen stehen, rechter Rand zeigt 
   }));
   assert.equal(nachher.hinweis, false);
   assert.equal(Math.round(nachher.name), Math.round(vorher.name));
+
+  // Eine Eingabe zeichnet die Tabelle neu: die seitliche Position muss bleiben
+  const pos = await page.evaluate(() => document.querySelector(".game-table-scroll").scrollLeft);
+  assert.ok(pos > 0);
+  await page.evaluate(() => document.querySelector("[data-counter='Anna'][data-field='kranz'][data-delta='1']").click());
+  const danach = await page.evaluate(() => ({
+    pos: document.querySelector(".game-table-scroll").scrollLeft,
+    hinweis: document.querySelector(".game-table-wrap").classList.contains("more-right"),
+  }));
+  assert.equal(danach.pos, pos);
+  assert.equal(danach.hinweis, false);
   await context.close();
 });

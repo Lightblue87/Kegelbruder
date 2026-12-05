@@ -63,7 +63,12 @@ function mountDetail() {
 }
 
 function renderGameDetail() {
+  // Seitliche Position der Tabelle (iPhone) über das Neuzeichnen retten,
+  // sonst springt sie nach jeder Eingabe zurück an den linken Rand.
+  const scrollLeft = detailEl.querySelector(".game-table-scroll")?.scrollLeft || 0;
   detailEl.innerHTML = renderGameSession(vm);
+  const scroller = detailEl.querySelector(".game-table-scroll");
+  if (scroller && scrollLeft) scroller.scrollLeft = scrollLeft;
   bindGameSession(detailEl, vm, {
     rerender: () => {
       renderGameDetail();
