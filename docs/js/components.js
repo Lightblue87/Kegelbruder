@@ -43,6 +43,12 @@ export function alertHostRender(alertState) {
     <div class="alert-card">
       <h3>${escapeHtml(alertState.title)}</h3>
       ${alertState.message ? `<p>${escapeHtml(alertState.message)}</p>` : ""}
+      ${
+        alertState.confirmText
+          ? `<p class="alert-confirm-hint">Zum Bestätigen <strong>${escapeHtml(alertState.confirmText)}</strong> eintippen:</p>
+             <input class="alert-confirm-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Bestätigung: ${escapeHtml(alertState.confirmText)} eintippen" />`
+          : ""
+      }
       <div class="alert-actions">
         ${alertState.buttons
           .map(
@@ -53,8 +59,21 @@ export function alertHostRender(alertState) {
       </div>
     </div>
   `;
+  // confirmText: every non-cancel button stays disabled until the exact word
+  // (case-sensitive) has been typed — used for irreversible actions.
+  if (alertState.confirmText) {
+    const input = host.querySelector(".alert-confirm-input");
+    const gated = alertState.buttons
+      .map((b, i) => (b.role === "cancel" ? null : host.querySelector(`button[data-idx="${i}"]`)))
+      .filter(Boolean);
+    const update = () => gated.forEach((btn) => (btn.disabled = input.value.trim() !== alertState.confirmText));
+    input.addEventListener("input", update);
+    update();
+    input.focus();
+  }
   host.querySelectorAll("button[data-idx]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (btn.disabled) return;
       const b = alertState.buttons[Number(btn.dataset.idx)];
       host.classList.remove("open");
       host.innerHTML = "";

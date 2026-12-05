@@ -704,6 +704,16 @@ select.kb-select {
 }
 .alert-actions button.destructive { color: var(--kb-danger); }
 .alert-actions button.cancel { color: var(--kb-text-secondary); }
+.alert-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
+.alert-confirm-hint { margin: 0 0 8px !important; }
+.alert-confirm-input {
+  width: 100%; box-sizing: border-box; margin: 0 0 16px;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--kb-danger);
+  background: var(--kb-fill-tertiary); color: var(--kb-text);
+  font-size: 16px; /* >= 16px: kein Auto-Zoom in iOS Safari */
+  text-align: center; letter-spacing: 1px;
+}
 
 /* ---------- Utility ---------- */
 

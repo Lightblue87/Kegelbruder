@@ -126,17 +126,44 @@ export const SyncClient = {
     const remote = await request(settings, `/sync/${encodeURIComponent(settings.clubId)}?includeDb=1`);
     if (!remote.dbBase64) throw new Error("Remote enthält keine Datenbank.");
     const bytes = base64ToBytes(remote.dbBase64);
-    this.saveSettings({
-      lastRevision: remote.revision,
-      lastSyncAt: new Date().toISOString(),
-    });
+    // Deliberately NOT storing remote.revision here: the caller must first import
+    // the bytes successfully and then call markDownloaded(). Otherwise a failed
+    // import would leave this device claiming to be on the remote revision, and
+    // the next upload would overwrite the remote with stale local data (no 409).
     return { bytes, remote };
   },
 
-  async upload(dbBytes) {
+  /** Call only after the downloaded snapshot was imported successfully. */
+  markDownloaded(revision) {
+    this.saveSettings({
+      lastRevision: revision,
+      lastSyncAt: new Date().toISOString(),
+    });
+  },
+
+  /**
+   * The local DB no longer descends from any remote revision (e.g. after
+   * "Alle Daten löschen"). The next upload then gets a 409 instead of silently
+   * replacing the remote snapshot.
+   */
+  forgetRevision() {
+    this.saveSettings({ lastRevision: null });
+  },
+
+  /**
+   * Deliberately replaces the remote snapshot after a 409. `expectedRevision`
+   * must be the remote revision the user was warned about: if someone else
+   * uploaded in the meantime, the worker answers 409 again instead of the
+   * user overwriting a state they never saw.
+   */
+  async forceUpload(dbBytes, expectedRevision) {
+    return this.upload(dbBytes, expectedRevision);
+  },
+
+  async upload(dbBytes, baseRevisionOverride) {
     const settings = this.getSettings();
     const payload = {
-      baseRevision: settings.lastRevision,
+      baseRevision: baseRevisionOverride !== undefined ? baseRevisionOverride : settings.lastRevision,
       deviceId: settings.deviceId,
       deviceName: settings.deviceName,
       dbBase64: bytesToBase64(dbBytes),

@@ -7,3 +7,4 @@ __pycache__/
 *.corrupted
 *.old
 kegelbruder.db
+node_modules/
